@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Dane: duże pliki NSL-KDD pobiera skrypt, nie commitujemy ich
+data/*
+!data/.gitkeep
+!data/README.md
+!data/*.sh
+
+# Wyniki: results/raw ZOSTAJE w repo (to dowód pomiarów)
+results/processed/*.tmp
+
+# LaTeX – pliki pomocnicze
+report/**/*.aux
+report/**/*.log
+report/**/*.out
+report/**/*.toc
+report/**/*.bbl
+report/**/*.bcf
+report/**/*.blg
+report/**/*.run.xml
+report/**/*.fdb_latexmk
+report/**/*.fls
+report/**/*.synctex.gz
+
+# Edytory / system
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Lokalne sekrety / konfiguracje klastra
+*.kubeconfig
+.env
