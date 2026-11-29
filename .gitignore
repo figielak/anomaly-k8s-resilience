@@ -37,3 +37,6 @@ report/**/*.synctex.gz
 # Lokalne sekrety / konfiguracje klastra
 *.kubeconfig
 .env
+
+CLAUDE.md
+plan/
