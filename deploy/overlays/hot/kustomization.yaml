@@ -1,0 +1,11 @@
+# Wariant hot: dwie repliki active-active za jednym Service,
+# wymuszone na różnych węzłach (awaria jednego węzła nie zabiera obu kopii).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+replicas:
+  - name: ad-service
+    count: 2
+patches:
+  - path: anti-affinity.yaml

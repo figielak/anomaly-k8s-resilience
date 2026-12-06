@@ -1,0 +1,25 @@
+# required = twarda reguła: scheduler NIE postawi dwóch podów ad-service na jednym węźle.
+# Konsekwencja do zbadania (F6): przy 2 workerach i padnięciu jednego, zastępczy pod
+# zostanie w Pending, dopóki węzeł nie wróci.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ad-service
+spec:
+  # Przy 2 workerach i twardej anti-affinity domyślne maxSurge=25% (→1) / maxUnavailable=25% (→0)
+  # zakleszcza rollout: nowy pod nie ma wolnego węzła, a stary nie zostanie usunięty, dopóki
+  # nowy nie jest gotowy. Dlatego najpierw usuwamy stary pod (druga replika obsługuje ruch).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: ad-service
+              topologyKey: kubernetes.io/hostname

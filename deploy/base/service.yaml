@@ -1,0 +1,15 @@
+# Jeden stały punkt wejścia niezależnie od tego, które pody żyją.
+# NodePort 30080 jest zmapowany w kind na http://localhost:8080 (cluster/kind-3nodes.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ad-service
+spec:
+  type: NodePort
+  selector:
+    app: ad-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

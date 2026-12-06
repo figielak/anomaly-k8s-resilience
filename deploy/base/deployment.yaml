@@ -1,0 +1,56 @@
+# Usługa detekcji anomalii. Parametry sond i limity są zmiennymi eksperymentu –
+# trzymamy je jawnie tutaj (także wartości domyślne), a nie w kodzie.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ad-service
+spec:
+  replicas: 1 # nadpisywane w overlays/{cold,hot}
+  selector:
+    matchLabels:
+      app: ad-service
+  template:
+    metadata:
+      labels:
+        app: ad-service
+    spec:
+      containers:
+        - name: ad-service
+          # Nazwa bez tagu – kustomization.yaml w base przypina ją po digeście (migawka).
+          image: localhost:5001/ad-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: STARTUP_DELAY # symulowane ładowanie modelu [s]
+              value: "3"
+          # Readiness: czy pod ma dostawać ruch (wpis w EndpointSlice).
+          # Agresywnie (co 1 s, 1 porażka) – szybko zdejmujemy/dodajemy pod do ruchu.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 0
+            periodSeconds: 1
+            timeoutSeconds: 1
+            successThreshold: 1
+            failureThreshold: 1
+          # Liveness: czy kontener zrestartować. Ostrożniej (3 × 5 s), żeby
+          # chwilowe spowolnienie nie powodowało restartów.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            timeoutSeconds: 1
+            successThreshold: 1
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi # przekroczenie → OOMKilled (scenariusz F3)

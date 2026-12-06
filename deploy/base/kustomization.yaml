@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+# „Migawka”: niezmienny obraz przypięty po digeście. Ten wpis aktualizuje CI/CD
+# (Część 03); na razie ręcznie po `docker push`. Nigdy :latest.
+images:
+  - name: localhost:5001/ad-service
+    digest: sha256:6ac9becc01e6529c7136617902e71e8a1d28f4b526e6a6bae4a60ffd427ed0a6 # 0.1.0 – atrapa
