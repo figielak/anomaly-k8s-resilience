@@ -1,0 +1,10 @@
+{
+  "percentile": 95.0,
+  "value": 0.0029375823214650154,
+  "score": "mean squared reconstruction error over input features",
+  "fitted_on": "normal validation split of KDDTrain+ (n=13468, seed=42)",
+  "alternatives": {
+    "p95": 0.0029375823214650154,
+    "p99": 0.009217487648129463
+  }
+}
