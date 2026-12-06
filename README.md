@@ -42,6 +42,11 @@ i czy utrzymywanie gorącej kopii usługi jest warte swojego kosztu.
 Porównujemy dwa warianty: **cold** (1 replika, czyli zimny start z migawki) i **hot** (2 repliki za jednym Service).
 Prober przez 60 s co 100 ms wysyła żądania do usługi. Po około 10 s ręcznie usuwamy pod.
 
+> Ręczne przebiegi służą do obserwacji i zrozumienia procesu, dlatego zapisujemy je **poza** `results/raw/`
+> (tutaj: `/tmp/f1-manual/`). Dane do raportu pochodzą z powtarzalnego runnera
+> (`python experiments/run_experiment.py --variant cold --n 5`), który zapisuje też `meta.json`
+> z dokładnym czasem wstrzyknięcia awarii.
+
 ### Przygotowanie
 
 ```bash
@@ -62,7 +67,7 @@ kubectl get pods -l app=ad-service -o wide -w
 #### Terminal 2: prober (60 s)
 
 ```bash
-python experiments/prober.py --duration 60 --out results/raw/F1_cold_manual_r01.csv
+python experiments/prober.py --duration 60 --out /tmp/f1-manual/cold_r01.csv
 ```
 
 #### Terminal 3: wstrzyknięcie awarii, około 10 s po starcie probera
@@ -87,8 +92,8 @@ Każdy wariant powtarzamy 3–5 razy. Zmiana wariantu: `kubectl apply -k deploy/
 ### Wynik
 
 ```bash
-python analysis/metrics.py results/raw/F1_cold_manual_r*.csv
-python analysis/metrics.py results/raw/F1_hot_manual_r*.csv
+python analysis/metrics.py /tmp/f1-manual/cold_r*.csv
+python analysis/metrics.py /tmp/f1-manual/hot_r*.csv
 ```
 
 Dla każdego powtórzenia skrypt liczy przestój (najdłuższe okno ciągłych błędów) i liczbę nieudanych żądań.
