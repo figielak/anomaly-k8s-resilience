@@ -1,0 +1,10 @@
+# Build context = repo root, so send ONLY what the image needs (whitelist).
+# Keeps data/ (NSL-KDD, ~20 MB), results/, .git etc. out of the build.
+*
+!service/requirements.txt
+!service/app/
+!model/model.onnx
+!model/preprocess.json
+!model/threshold.json
+!model/preprocess.py
+**/__pycache__

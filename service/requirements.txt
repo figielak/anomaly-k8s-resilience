@@ -1,2 +1,6 @@
-fastapi==0.115.6
-uvicorn==0.34.0
+# Service runtime (goes into the image). Python 3.14.
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
+onnxruntime==1.32.0  # same version the model was exported/verified with
+numpy==2.5.5
