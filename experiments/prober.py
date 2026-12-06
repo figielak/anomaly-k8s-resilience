@@ -11,6 +11,9 @@ Założenia pomiarowe (ważne dla interpretacji wyników):
   Jeśli żądanie trwa dłużej niż interwał (np. timeout), zaległe takty są pomijane;
   rozdzielczość pomiaru w czasie awarii spada wtedy do ~timeout.
 - ok = 1 tylko dla HTTP 200. Błąd sieciowy → status_code puste, typ błędu w `error`.
+- Treść żądania = poprawny rekord NSL-KDD (domyślnie service/app/canary.json), więc
+  prober mierzy dostępność MODELU, nie samego HTTP: zawieszony model (F4b) daje 503,
+  czyli przestój. Pusty `{}` dałby 422 (i alarm złych danych w usłudze).
 
 Tylko biblioteka standardowa – prober nie zależy od niczego, co testujemy.
 
@@ -30,6 +33,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 FIELDS = ["t_wall", "t_mono", "ok", "status_code", "latency_ms", "pod", "error"]
+DEFAULT_BODY_FILE = Path(__file__).resolve().parent.parent / "service" / "app" / "canary.json"
 
 
 def probe(host: str, port: int, method: str, path: str, body: bytes | None, timeout: float) -> dict:
@@ -65,7 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--url", default="http://localhost:8080/predict", help="adres usługi (NodePort, nie port-forward)")
     p.add_argument("--method", default="POST")
-    p.add_argument("--body", default="{}", help="treść JSON żądania; pusty napis = bez treści")
+    p.add_argument("--body-file", type=Path, default=DEFAULT_BODY_FILE,
+                   help="plik z treścią JSON żądania (domyślnie rekord canary)")
+    p.add_argument("--body", default=None,
+                   help="treść JSON wprost (nadpisuje --body-file); pusty napis = bez treści")
     p.add_argument("--interval", type=float, default=0.1, help="odstęp między żądaniami [s]")
     p.add_argument("--timeout", type=float, default=0.5, help="timeout pojedynczego żądania [s]")
     p.add_argument("--duration", type=float, default=60.0, help="czas pomiaru [s]")
@@ -76,7 +83,10 @@ def main(argv: list[str] | None = None) -> int:
     if url.scheme != "http" or not url.hostname:
         p.error("obsługiwany jest tylko http://host[:port]/ścieżka")
     host, port, path = url.hostname, url.port or 80, url.path or "/"
-    body = args.body.encode() if args.body else None
+    if args.body is not None:
+        body = args.body.encode() if args.body else None
+    else:
+        body = args.body_file.read_bytes()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     n = n_ok = 0
