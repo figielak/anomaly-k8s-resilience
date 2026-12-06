@@ -50,8 +50,23 @@ from .watchdog import BadInputMonitor, SelfTest
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("ad.service")
 
+def _process_start_unix() -> float:
+    """Wall-clock time the PROCESS started, from the kernel (/proc/self/stat).
+
+    time.time() at module import would miss the interpreter start and the heavy
+    imports (numpy, onnxruntime, FastAPI) - a real part of a cold start (RQ1).
+    """
+    try:
+        stat = Path("/proc/self/stat").read_text()
+        start_ticks = int(stat.rsplit(")", 1)[1].split()[19])  # field 22: starttime
+        uptime_s = float(Path("/proc/uptime").read_text().split()[0])
+        return time.time() - uptime_s + start_ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):  # not Linux: fall back to import time
+        return time.time()
+
+
 POD_NAME = socket.gethostname()  # in Kubernetes the container hostname = pod name
-PROCESS_START = time.time()
+PROCESS_START = _process_start_unix()
 CANARY = json.loads((Path(__file__).parent / "canary.json").read_text())
 BATCH_CHUNK = 1000  # records scored per model-lock acquisition in /batch
 
