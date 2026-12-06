@@ -1,0 +1,87 @@
+{
+  "fault": "F1",
+  "variant": "hot",
+  "cache": "cache",
+  "rep": 6,
+  "injection": {
+    "method": "kubectl delete pod --wait=false",
+    "t_wall": 1796565252.332618,
+    "t_mono": 9336.561299049,
+    "offset_s": 10.000076347001595,
+    "pod": "ad-service-74b548c697-2ppsx",
+    "node": "ad-worker"
+  },
+  "prober": {
+    "url": "http://localhost:8080/predict",
+    "interval_s": 0.1,
+    "timeout_s": 0.5,
+    "duration_s": 60.0
+  },
+  "deployment": {
+    "replicas": 2,
+    "image": "localhost:5001/ad-service@sha256:6ac9becc01e6529c7136617902e71e8a1d28f4b526e6a6bae4a60ffd427ed0a6",
+    "strategy": {
+      "rollingUpdate": {
+        "maxSurge": 0,
+        "maxUnavailable": 1
+      },
+      "type": "RollingUpdate"
+    },
+    "pods_before": [
+      {
+        "name": "ad-service-74b548c697-2ppsx",
+        "node": "ad-worker"
+      },
+      {
+        "name": "ad-service-74b548c697-szhvj",
+        "node": "ad-worker2"
+      }
+    ]
+  },
+  "pods_after": [
+    {
+      "name": "ad-service-74b548c697-svd69",
+      "node": "ad-worker",
+      "ready": true
+    },
+    {
+      "name": "ad-service-74b548c697-szhvj",
+      "node": "ad-worker2",
+      "ready": true
+    }
+  ],
+  "tools": {
+    "kubectl": {
+      "clientVersion": {
+        "major": "1",
+        "minor": "37",
+        "gitVersion": "v1.37.3",
+        "gitCommit": "f81a9c5f95912fd97b7c8aa4966301aeae84a253",
+        "gitTreeState": "clean",
+        "buildDate": "2026-11-25T10:43:39Z",
+        "goVersion": "go1.26.11",
+        "compiler": "gc",
+        "platform": "linux/amd64"
+      },
+      "kustomizeVersion": "v5.8.1",
+      "serverVersion": {
+        "major": "1",
+        "minor": "37",
+        "emulationMajor": "1",
+        "emulationMinor": "37",
+        "minCompatibilityMajor": "1",
+        "minCompatibilityMinor": "36",
+        "gitVersion": "v1.37.0",
+        "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+        "gitTreeState": "clean",
+        "buildDate": "2026-08-26T10:44:25Z",
+        "goVersion": "go1.26.6",
+        "compiler": "gc",
+        "platform": "linux/amd64"
+      }
+    },
+    "kind": "kind v0.33.0 go1.26.7 linux/amd64",
+    "docker": "29.10.1",
+    "python": "3.14.10"
+  }
+}
