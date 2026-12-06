@@ -81,7 +81,7 @@ python experiments/prober.py --duration 60 --out /tmp/f1-manual/cold_r01.csv
 - wariant **hot** (usuwamy **dokładnie jeden** z dwóch podów; selektor `-l` usunąłby oba):
 
   ```bash
-  kubectl delete pod $(kubectl get pods -l app=ad-service -o name | head -1) --wait=false
+  kubectl delete $(kubectl get pods -l app=ad-service -o name | head -1) --wait=false
   ```
 
 `--wait=false` sprawia, że `kubectl` nie czeka na zakończenie poda i od razu oddaje terminal.
