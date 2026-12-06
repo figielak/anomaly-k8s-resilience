@@ -8,7 +8,6 @@ venv/
 
 # Dane: duże pliki NSL-KDD pobiera skrypt, nie commitujemy ich
 data/*
-!data/.gitkeep
 !data/README.md
 !data/*.sh
 
