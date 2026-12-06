@@ -1,0 +1,10 @@
+# Training environment only (NOT in the service image). Python 3.11+.
+# CPU-only PyTorch wheel: the default PyPI wheel pulls several GB of CUDA libraries.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+onnxscript==0.7.2
+onnx==1.23.2
+onnxruntime==1.32.0
+numpy==2.5.5
+scikit-learn==1.9.1
+matplotlib==3.11.2
