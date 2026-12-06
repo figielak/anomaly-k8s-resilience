@@ -1,5 +1,6 @@
-# Usługa detekcji anomalii. Parametry sond i limity są zmiennymi eksperymentu –
-# trzymamy je jawnie tutaj (także wartości domyślne), a nie w kodzie.
+# Usługa detekcji anomalii (AE w ONNX). Parametry sond, limity i zmienne watchdoga
+# są zmiennymi eksperymentu – trzymamy je jawnie tutaj (także wartości domyślne),
+# a nie w kodzie.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,6 +15,9 @@ spec:
       labels:
         app: ad-service
     spec:
+      # Zwykłe zakończenie poda (F1, rollout): 30 s na dokończenie żądań po SIGTERM.
+      # Uvicorn kończy się w ułamku sekundy, więc w praktyce czekania nie ma.
+      terminationGracePeriodSeconds: 30
       containers:
         - name: ad-service
           # Nazwa bez tagu – kustomization.yaml w base przypina ją po digeście (migawka).
@@ -23,34 +27,80 @@ spec:
             - name: http
               containerPort: 8000
           env:
-            - name: STARTUP_DELAY # symulowane ładowanie modelu [s]
-              value: "3"
+            - name: DATA_DIR # zbiór danych przekazany do kontenera (wolumen niżej)
+              value: /data
+            - name: DEBUG_FAULTS # /debug/* – wstrzykiwanie awarii F2–F4b
+              value: "1"
+            - name: STARTUP_DELAY # sztuczne opóźnienie po załadowaniu modelu [s]; 0 = realny model
+              value: "0"
+            # --- watchdog aplikacji: samotest modelu (canary) ---
+            - name: SELFTEST_INTERVAL_S # co ile samotest
+              value: "5"
+            - name: SELFTEST_TIMEOUT_S # maks. czas samotestu (z czekaniem na lock modelu)
+              value: "1"
+            - name: SELFTEST_MAX_AGE_S # /healthz=503, gdy ostatni UDANY samotest starszy
+              value: "15"
+            - name: READY_REQUIRES_SELFTEST # 1: /readyz=503 po nieudanym samoteście (zejście z ruchu)
+              value: "1"
+            - name: PREDICT_LOCK_TIMEOUT_S # /predict czeka na model maks. tyle, potem 503
+              value: "1"
+            # --- watchdog aplikacji: złe dane (okno przesuwne na /predict) ---
+            - name: BAD_INPUT_WINDOW_S
+              value: "30"
+            - name: BAD_INPUT_ALARM_RATIO # alarm, gdy odsetek 422 w oknie > próg
+              value: "0.2"
+            - name: BAD_INPUT_MIN_REQUESTS # poniżej tylu żądań w oknie – bez alarmu
+              value: "20"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+          # Startup: pod ma maks. 30 × 1 s na pierwszą gotowość, inaczej restart.
+          # Łapie zawieszenie w trakcie ładowania (wtedy /healthz mówi „loading” = żyje)
+          # i obraz, który nie wstaje (F8). Do sukcesu liveness i readiness są wyłączone.
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 1
+            timeoutSeconds: 1
+            failureThreshold: 30
           # Readiness: czy pod ma dostawać ruch (wpis w EndpointSlice).
           # Agresywnie (co 1 s, 1 porażka) – szybko zdejmujemy/dodajemy pod do ruchu.
+          # 503, gdy samotest zawiódł (READY_REQUIRES_SELFTEST=1) – NIE przy złych danych.
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
-            initialDelaySeconds: 0
             periodSeconds: 1
             timeoutSeconds: 1
             successThreshold: 1
             failureThreshold: 1
-          # Liveness: czy kontener zrestartować. Ostrożniej (3 × 5 s), żeby
-          # chwilowe spowolnienie nie powodowało restartów.
+          # Liveness: czy kontener zrestartować. Ostrożniej (3 × 5 s), żeby chwilowe
+          # spowolnienie nie powodowało restartów. 503, gdy samotest nieaktualny > 15 s.
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
-            initialDelaySeconds: 0
             periodSeconds: 5
             timeoutSeconds: 1
             successThreshold: 1
             failureThreshold: 3
+            # Restart z powodu liveness: zawieszony proces (F4a: zablokowana pętla
+            # zdarzeń) nie obsłuży SIGTERM, więc nie czekamy 30 s na SIGKILL.
+            terminationGracePeriodSeconds: 5
           resources:
             requests:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 250m # rezerwacja dla schedulera i koszt w RQ2
+              memory: 128Mi # zmierzony szczyt ~96 MiB (po /batch)
             limits:
-              cpu: 250m
-              memory: 256Mi # przekroczenie → OOMKilled (scenariusz F3)
+              # 1 rdzeń: start ~1,2 s. Przy 250m start trwał 5,0 s (dławienie CFS) –
+              # limit CPU to osobny parametr do porównania w RQ1.
+              cpu: "1"
+              memory: 256Mi # ~2,7 × szczytu; /debug/leak (50 MiB) → OOMKilled po ~4 wywołaniach (F3)
+      volumes:
+        # NSL-KDD: host ./data → węzeł kind /data (extraMounts) → pod /data.
+        - name: data
+          hostPath:
+            path: /data
+            type: Directory
