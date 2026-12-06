@@ -7,4 +7,6 @@ Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i plików w `re
 |---|---|
 | [01-srodowisko.md](01-srodowisko.md) | klaster Kubernetes, sposób wdrożenia usługi, metoda pomiaru, pierwszy pomiar |
 | [02-zbior-danych.md](02-zbior-danych.md) | zbiór NSL-KDD: pochodzenie, budowa rekordu, statystyki |
+| [03-model.md](03-model.md) | autoenkoder: uczenie, próg, wyniki, format ONNX |
+| [04-usluga.md](04-usluga.md) | usługa: endpointy, walidacja danych, watchdog, wywoływanie awarii, obraz |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

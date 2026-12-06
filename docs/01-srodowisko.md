@@ -12,6 +12,7 @@ Każdy węzeł klastra to kontener Dockera.
 | Rejestr obrazów | lokalny, `localhost:5001` |
 | Dostęp do usługi | Service typu NodePort (port 30080) → `http://localhost:8080` na komputerze |
 | Dane | katalog `data/` udostępniony węzłom jako `/data` |
+| Pomiar zużycia zasobów | metrics-server (`kubectl top`) |
 
 Konfiguracja: `cluster/kind-3nodes.yaml`, uruchomienie: `cluster/create.sh`.
 
@@ -22,9 +23,10 @@ Lokalny rejestr sprawia, że węzeł naprawdę pobiera obraz, więc czas pobiera
 ## Migawka usługi
 
 Odpowiednikiem migawki (obrazu .ISO), z której odtwarza się usługę, jest **obraz kontenera wskazany przez digest**,
-np. `localhost:5001/ad-service@sha256:6ac9…`. Digest to skrót zawartości obrazu, więc jednoznacznie
+np. `localhost:5001/ad-service@sha256:132eaed…`. Digest to skrót zawartości obrazu, więc jednoznacznie
 identyfikuje dokładnie jeden obraz. Tag (np. `:latest`) można przenieść na inny obraz, dlatego w manifestach
 go nie używamy. Po awarii Kubernetes tworzy nowy kontener z tego samego, identycznego obrazu.
+Obraz zawiera kod usługi i model, więc odtworzona usługa ma dokładnie ten sam model (opis: [04-usluga.md](04-usluga.md)).
 
 ## Warianty wdrożenia
 
@@ -32,24 +34,32 @@ go nie używamy. Po awarii Kubernetes tworzy nowy kontener z tego samego, identy
 |---|---|---|
 | **cold** | 1 | usługa jest niedostępna, dopóki Kubernetes nie uruchomi nowego poda z migawki |
 | **hot** | 2, na różnych węzłach | ruch od razu trafia do drugiej repliki, a nowy pod startuje w tle |
+| **hot-prestop** | jak hot | pod przed zamknięciem czeka 5 s, aż przestanie do niego trafiać ruch (wariant do porównania) |
 
 W wariancie hot obie repliki stoją za jednym Service i dzielą ruch (active-active). Reguła `podAntiAffinity`
 nie pozwala umieścić obu replik na jednym węźle, więc awaria węzła nie wyłącza obu naraz.
 
-Manifesty są w `deploy/` (Kustomize): wspólna baza i dwa warianty w `deploy/overlays/cold` i `deploy/overlays/hot`.
+Manifesty są w `deploy/` (Kustomize): wspólna baza i warianty w `deploy/overlays/`.
 Parametry sond i limity zasobów są zapisane w manifeście `deploy/base/deployment.yaml`:
 
 | Parametr | Wartość | Znaczenie |
 |---|---|---|
+| sonda startowa (`/readyz`) | co 1 s, do 30 porażek | pod ma 30 s na gotowość; do tego czasu pozostałe sondy nie działają |
 | sonda readiness (`/readyz`) | co 1 s, 1 porażka | po pierwszej porażce pod przestaje dostawać ruch |
 | sonda liveness (`/healthz`) | co 5 s, 3 porażki | po 3 kolejnych porażkach kontener jest restartowany |
-| limit pamięci | 256 MiB | po przekroczeniu proces zostaje zabity (OOMKilled) |
-| limit CPU | 250m (0,25 rdzenia) | |
+| czas na zamknięcie przy restarcie z liveness | 5 s | zawieszony proces i tak nie zamknie się sam; przy zwykłym usunięciu poda 30 s |
+| CPU: rezerwacja / limit | 0,25 / 1 rdzeń | przy limicie 0,25 rdzenia start trwał 5,0 s zamiast 1,2 s |
+| pamięć: rezerwacja / limit | 128 / 256 MiB | szczytowe zużycie ok. 96 MiB; po przekroczeniu limitu proces zostaje zabity (OOMKilled) |
+
+Ustawienia watchdoga aplikacji (co ile samotest modelu, progi alarmu złych danych) są w tym samym manifeście
+jako zmienne środowiskowe. Ich znaczenie opisuje [04-usluga.md](04-usluga.md).
 
 ## Metoda pomiaru
 
 **Prober** (`experiments/prober.py`) działa poza klastrem. Co 100 ms wysyła żądanie do usługi (timeout 500 ms)
 i zapisuje wynik do pliku CSV: czas, kod odpowiedzi, opóźnienie i nazwę poda, który odpowiedział.
+Wysyła poprawny rekord NSL-KDD, więc odpowiedź 200 oznacza, że zadziałał model, a nie tylko serwer HTTP.
+Zawieszony model jest więc w pomiarze widoczny jako przestój.
 
 **Przestój** to najdłuższy ciąg nieudanych żądań, liczony od pierwszego błędu do pierwszej poprawnej odpowiedzi.
 Dokładność pomiaru wynosi około 0,1 s.
@@ -74,4 +84,5 @@ Pod usuwano poleceniem `kubectl delete pod` w 10. sekundzie 60-sekundowego pomia
   3 s startu aplikacji i pierwszą udaną sondę readiness.
 - **hot:** druga replika przejęła cały ruch od razu. Odtworzenie usuniętego poda przywraca zapas, a nie dostępność.
 
-Wyniki dotyczą atrapy. Po podmianie jej na usługę z modelem czas startu się zmieni.
+Wyniki dotyczą atrapy. Usługa z modelem staje się gotowa ok. 1 s po starcie procesu, więc przestój cold
+zostanie zmierzony ponownie.
