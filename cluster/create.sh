@@ -48,4 +48,14 @@ data:
 EOF
 
 kubectl wait --for=condition=Ready nodes --all --timeout=120s
+
+# 6. metrics-server (kubectl top) – zużycie CPU/RAM podów, koszt gorącej kopii (RQ2).
+#    Wersja przypięta. --kubelet-insecure-tls: kubelety kind mają certyfikaty
+#    samopodpisane (bez IP węzła w SAN) – w klastrze testowym to akceptowalne.
+METRICS_SERVER_VERSION="v0.9.1"
+kubectl apply -f "https://github.com/kubernetes-sigs/metrics-server/releases/download/${METRICS_SERVER_VERSION}/components.yaml"
+kubectl -n kube-system patch deployment metrics-server --type=json \
+  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+kubectl -n kube-system rollout status deployment/metrics-server --timeout=120s
+
 kubectl get nodes -o wide
