@@ -1,0 +1,10 @@
+# Wariant hot + preStop: jak hot, ale pod po decyzji o usunięciu czeka 5 s, zanim
+# dostanie SIGTERM. W tym czasie kube-proxy zdąży usunąć go z reguł ruchu, więc
+# żądania w locie nie trafiają w zamykający się proces (wyścig z EndpointSlice).
+# Do porównania z `hot` pod obciążeniem – w Części 01 (sam prober) wyścigu nie widać.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../hot
+patches:
+  - path: prestop.yaml

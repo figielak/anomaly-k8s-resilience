@@ -1,0 +1,16 @@
+# Natywna akcja sleep (Kubernetes ≥ 1.34 GA) – nie wymaga binarki `sleep` w obrazie.
+# Koszt: okno bez redundancji w hot wydłuża się o ok. 5 s (stary pod żyje dłużej,
+# a przy twardej anti-affinity nowy czeka na jego zakończenie).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ad-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: ad-service
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
