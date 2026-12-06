@@ -1,0 +1,31 @@
+# Klaster eksperymentalny: 1 control-plane + 2 workery.
+# Tworzyć przez cluster/create.sh (uruchamiany z katalogu głównego repo –
+# względne hostPath w extraMounts kind rozwiązuje względem bieżącego katalogu).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ad
+containerdConfigPatches:
+  # containerd szuka konfiguracji rejestrów w certs.d – tam create.sh wpisuje localhost:5001
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    # NodePort 30080 (Service ad-service) → http://localhost:8080 na hoście.
+    # NodePort jest otwarty na każdym węźle, więc wystarczy mapowanie na jednym.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+  - role: worker
+    # Zbiór NSL-KDD z hosta → /data w węźle → hostPath w podzie.
+    extraMounts:
+      - hostPath: ./data
+        containerPath: /data
+        readOnly: true
+  - role: worker
+    extraMounts:
+      - hostPath: ./data
+        containerPath: /data
+        readOnly: true
