@@ -7,4 +7,5 @@ resources:
 # (Część 03); na razie ręcznie po `docker push`. Nigdy :latest.
 images:
   - name: localhost:5001/ad-service
-    digest: sha256:6ac9becc01e6529c7136617902e71e8a1d28f4b526e6a6bae4a60ffd427ed0a6 # 0.1.0 – atrapa
+    digest: sha256:132eaed2870c2e528771e875c389449cb860c05eeb39b4cbf088eb2880c2bd09 # 9597498 – AE (ONNX) + watchdog
+    # poprzednio: sha256:6ac9becc01e6529c7136617902e71e8a1d28f4b526e6a6bae4a60ffd427ed0a6 (0.1.0 – atrapa, Część 01)
