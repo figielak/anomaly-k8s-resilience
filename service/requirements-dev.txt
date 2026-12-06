@@ -1,0 +1,4 @@
+# Local development and tests (NOT in the image).
+-r requirements.txt
+pytest==9.2.0
+httpx2==2.18.0  # used by FastAPI/Starlette TestClient (Starlette 1.x: httpx is deprecated)
