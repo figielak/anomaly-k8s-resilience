@@ -23,7 +23,7 @@ i czy utrzymywanie gorącej kopii usługi jest warte swojego kosztu.
 | Katalog | Zawartość |
 |---|---|
 | `cluster/` | konfiguracja klastra kind (1 control plane + 2 workery) |
-| `model/` | trening autoenkodera, eksport ONNX |
+| `model/` | trening autoenkodera (PyTorch) i migawka modelu |
 | `service/` | usługa FastAPI z modelem i watchdogami, Dockerfile |
 | `deploy/` | manifesty Kubernetes (Kustomize): warianty `cold`, `hot`, `hot-prestop` |
 | `experiments/` | prober, watcher, symulator ruchu, skrypty awarii |

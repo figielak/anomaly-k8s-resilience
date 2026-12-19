@@ -16,6 +16,9 @@ data/*
 !data/requirements.txt
 !data/stats.json
 
+# Migawki modelu z lokalnego treningu (w klastrze trafiają na FTP)
+model/snapshots/
+
 # Wyniki: results/raw ZOSTAJE w repo (to dowód pomiarów)
 results/processed/*.tmp
 
