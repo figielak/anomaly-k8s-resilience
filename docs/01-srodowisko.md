@@ -33,36 +33,43 @@ Obecnie te dwie rzeczy są rozdzielone:
 
 Opis migawki: [03-model.md](03-model.md), magazyn migawek: [05-magazyn-migawek.md](05-magazyn-migawek.md).
 
-## Warianty wdrożenia
+## Wdrożenie usługi
 
-| Wariant | Repliki | Działanie po awarii |
-|---|---|---|
-| **cold** | 1 | usługa jest niedostępna, dopóki Kubernetes nie uruchomi nowego poda z migawki |
-| **hot** | 2, na różnych węzłach | ruch od razu trafia do drugiej repliki, a nowy pod startuje w tle |
+Manifesty są w `deploy/base/` (Kustomize). Oba kontenery używają tego samego obrazu środowiska, przypiętego
+po digeście, a różnią się tylko zmiennymi środowiskowymi:
 
-W wariancie hot obie repliki stoją za jednym Service i dzielą ruch (active-active). Reguła `podAntiAffinity`
-nie pozwala umieścić obu replik na jednym węźle, więc awaria węzła nie wyłącza obu naraz.
+| Deployment | Rola | Konto FTP | Działanie |
+|---|---|---|---|
+| `ad-a` | A | `publisher` (może zapisywać) | uczy model, publikuje migawkę, serwuje ją |
+| `ad-b` | B | `reader` (tylko odczyt) | czeka bez modelu; po `POST /admin/load-model` pobiera migawkę i wchodzi do ruchu |
 
-Manifesty są w `deploy/` (Kustomize): wspólna baza i warianty w `deploy/overlays/`.
-Parametry sond i limity zasobów są zapisane w manifeście `deploy/base/deployment.yaml`:
+Oba stoją za jednym Service `ad` (NodePort 30080). Service wybiera oba pody, ale ruch dostaje tylko pod gotowy
+(sonda readiness), więc pusty B nigdy nie dostaje żądań. Reguła `podAntiAffinity` nie pozwala umieścić A i B
+na jednym węźle, więc awaria węzła nie wyłącza obu naraz.
 
 | Parametr | Wartość | Znaczenie |
 |---|---|---|
-| sonda startowa (`/readyz`) | co 1 s, do 30 porażek | pod ma 30 s na gotowość; do tego czasu pozostałe sondy nie działają |
+| sonda startowa (`/healthz`) | co 1 s, do 30 porażek | proces ma 30 s na uruchomienie serwera; `/healthz`, bo kontener uczący się albo czekający na model jest sprawny |
 | sonda readiness (`/readyz`) | co 1 s, 1 porażka | po pierwszej porażce pod przestaje dostawać ruch |
 | sonda liveness (`/healthz`) | co 5 s, 3 porażki | po 3 kolejnych porażkach kontener jest restartowany |
 | czas na zamknięcie przy restarcie z liveness | 5 s | zawieszony proces i tak nie zamknie się sam; przy zwykłym usunięciu poda 30 s |
-| CPU: rezerwacja / limit | 0,25 / 1 rdzeń | przy limicie 0,25 rdzenia start trwał 5,0 s zamiast 1,2 s |
-| pamięć: rezerwacja / limit | 128 / 256 MiB | szczytowe zużycie ok. 96 MiB; po przekroczeniu limitu proces zostaje zabity (OOMKilled) |
+| A: CPU rezerwacja / limit | 0,5 / 2 rdzenie | 2 wątki PyTorch przy uczeniu |
+| A: pamięć rezerwacja / limit | 768 MiB / 2 GiB | szczyt w trakcie uczenia ok. 1,3 GiB |
+| B: CPU rezerwacja / limit | 0,25 / 2 rdzenie | |
+| B: pamięć rezerwacja / limit | 256 / 512 MiB | B z modelem zajmuje ok. 255 MiB; po przekroczeniu limitu proces zostaje zabity (OOMKilled) |
 
-Ustawienia watchdoga aplikacji (co ile samotest modelu, progi alarmu złych danych) są w tym samym manifeście
+Ustawienia watchdoga aplikacji (co ile samotest modelu, progi alarmu złych danych) są w tych samych manifestach
 jako zmienne środowiskowe. Ich znaczenie opisuje [04-usluga.md](04-usluga.md).
+
+Pierwszy przebieg w klastrze: A (na `ad-worker2`) był gotowy 12,2 s po starcie procesu, z czego 8,0 s zajęło
+uczenie z wczytaniem danych, i opublikował wersję `ae-v2` w 8 ms. B (na `ad-worker`) wczytał ją w 170 ms.
+Obie kopie zwracają dla tego samego rekordu identyczny wynik i tę samą wersję modelu.
 
 ## Metoda pomiaru
 
 **Prober** (`experiments/prober.py`) działa poza klastrem. Co 100 ms wysyła żądanie do usługi (timeout 500 ms)
 i zapisuje wynik do pliku CSV: czas, kod odpowiedzi, opóźnienie i nazwę poda, który odpowiedział.
-Wysyła poprawny rekord NSL-KDD, więc odpowiedź 200 oznacza, że zadziałał model, a nie tylko serwer HTTP.
+Wysyła poprawny rekord ruchu normalnego z CIC-IoT2023 (`experiments/record_benign.json`), więc odpowiedź 200 oznacza, że zadziałał model, a nie tylko serwer HTTP.
 Zawieszony model jest więc w pomiarze widoczny jako przestój.
 
 **Przestój** to najdłuższy ciąg nieudanych żądań, liczony od pierwszego błędu do pierwszej poprawnej odpowiedzi.
@@ -88,5 +95,6 @@ Pod usuwano poleceniem `kubectl delete pod` w 10. sekundzie 60-sekundowego pomia
   3 s startu aplikacji i pierwszą udaną sondę readiness.
 - **hot:** druga replika przejęła cały ruch od razu. Odtworzenie usuniętego poda przywraca zapas, a nie dostępność.
 
-Wyniki dotyczą atrapy. Usługa z modelem staje się gotowa ok. 1 s po starcie procesu, więc przestój cold
-zostanie zmierzony ponownie.
+Wyniki dotyczą atrapy i zostają jako punkt odniesienia: odtworzenie samego kontenera, bez stanu modelu.
+Obecna usługa ma środowisko z PyTorch (start ok. 2,7 s) i model, który trzeba wyuczyć albo pobrać, więc
+przestoje wszystkich strategii odtwarzania zostaną zmierzone na niej ponownie.

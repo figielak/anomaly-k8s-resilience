@@ -44,7 +44,9 @@ watchdogi i CI/CD. Porównujemy go z ponownym uczeniem, zimnym startem i gorąc�
 | Model: autoenkoder PyTorch uczony na ruchu normalnym | ROC-AUC 0,994, uczenie 1,6 s |
 | Migawka modelu: wagi + skalowanie + próg + rekordy kontrolne + sumy SHA-256 | `ae-v1`, 146 KB, wczytanie 3,6 ms |
 | Magazyn migawek: serwer FTP w klastrze, przesył między podami na różnych węzłach | publikacja 37 ms, pobranie 14 ms |
-| Usługa z wczytywaniem migawki, strategie zero/cold/warm/hot, failover-controller | kolejne etapy |
+| Obraz środowiska `ad-env` (Python 3.12 + PyTorch CPU + kod, bez wag) | 414 MB, start pustego kontenera 2,7 s |
+| Usługa: A uczy i publikuje migawkę, B wczytuje ją na polecenie bez restartu | A gotowy po 12 s, B wczytuje model w 170 ms |
+| Strategie zero/cold/warm/hot, failover-controller | kolejne etapy |
 | Eksperymenty awarii, CI/CD, wykresy, raport | kolejne etapy |
 
 ## Szybki start
@@ -54,13 +56,17 @@ Z katalogu głównego repozytorium (wymagane: Docker, kind, kubectl, uv).
 ```bash
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -r data/requirements.txt
-uv pip install -r model/requirements.txt --index-strategy unsafe-best-match
+uv pip install -r service/requirements-dev.txt --index-strategy unsafe-best-match
 
 ./data/download.sh && python data/prepare.py     # fragment CIC-IoT2023 → data/ciciot2023/, data/stats.json
 python -m model.train                           # migawka → model/snapshots/ae-v1/
-pytest model/tests -q                           # migawka, weryfikacja, przesył FTP
+pytest model/tests service/tests -q             # migawka, przesył FTP, usługa
 
 make cluster                                    # klaster kind + rejestr localhost:5001 + metrics-server
 make ftp-image ftp                              # serwer FTP z migawkami (obraz przypięty po digeście)
 make ftp-e2e                                    # publikacja na jednym węźle, pobranie na drugim
+make env-image                                  # obraz środowiska (bez wag) → rejestr, digest → deploy/base
+make deploy                                     # A uczy się i publikuje migawkę, B czeka bez modelu
+make load-b                                     # B pobiera, sprawdza i wczytuje migawkę → wchodzi do ruchu
+curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' -d @experiments/record_benign.json
 ```
