@@ -137,12 +137,16 @@ def run(args: argparse.Namespace) -> dict:
                 f"{name} differs from data/stats.json - rerun data/prepare.py"
             )
     features, benign = stats["features"], stats["benign_label"]
-    train = pd.read_csv(args.data_dir / "train.csv")
-    test = pd.read_csv(args.data_dir / "test.csv")
-    x_benign = train.loc[train[LABEL] == benign, features].to_numpy(np.float64)
+    # Only BENIGN rows of train.csv are used (about 2% of it): read in chunks and keep
+    # those, so peak memory does not depend on the size of the whole training split.
+    cols = [*features, LABEL]
+    chunks = pd.read_csv(args.data_dir / "train.csv", usecols=cols, chunksize=200_000)
+    x_benign = np.concatenate(
+        [c.loc[c[LABEL] == benign, features].to_numpy(np.float64) for c in chunks]
+    )
+    test = pd.read_csv(args.data_dir / "test.csv", usecols=cols)
     x_test = test[features].to_numpy(np.float64)
     y_test = (test[LABEL] != benign).to_numpy(int)
-    del train
     t_data = time.perf_counter() - t0
 
     rng = np.random.default_rng(args.seed)

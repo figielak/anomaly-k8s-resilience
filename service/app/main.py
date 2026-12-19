@@ -44,7 +44,7 @@ from model import snapshot_io
 from model.snapshot_io import IntegrityError, TransferError
 
 from .config import Config
-from .events import POD, event, set_role
+from .events import POD, event, memory_kb, release_memory, set_role
 from .holder import LoadFailed, ModelHolder, ModelUnavailable
 from .schemas import (
     FEATURES,
@@ -129,12 +129,14 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     startup: dict = {
         "mode": mode,
         "process_start_unix": PROCESS_START,
+        "phase": "starting",  # starting -> training | loading | waiting -> serving
         "model_ready_after_s": None,
     }
     event("process_start", process_start_unix=PROCESS_START, mode=mode)
 
     def after_load(out: dict) -> None:
         selftest.mark_ok()  # the snapshot has just passed its canary in snapshot.load()
+        startup["phase"] = "serving"
         if startup["model_ready_after_s"] is None:
             startup["model_ready_after_s"] = round(time.time() - PROCESS_START, 3)
         event(
@@ -142,6 +144,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             version=out["version"],
             total_ms=out.get("total_ms"),
             since_process_start_s=round(time.time() - PROCESS_START, 3),
+            **memory_kb(),
         )
 
     # ---------------------------------------------------------------- start-up
@@ -178,7 +181,11 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 ]
             )
         )
-        event("train_done", **summary)
+        peak = memory_kb()
+        release_memory()
+        event(
+            "train_done", **summary, train_peak_kb=peak.get("vmhwm_kb"), **memory_kb()
+        )
         after_load(holder.load_local(Path(summary["path"]), reason="trained"))
         try:
             pub = snapshot_io.publish(Path(summary["path"]), target)
@@ -190,6 +197,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     async def boot() -> None:
         if cfg.train_on_start:
+            startup["phase"] = "training"
             try:
                 await asyncio.to_thread(train_and_publish)
             except Exception:
@@ -199,6 +207,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 logging.shutdown()
                 os._exit(1)
         elif cfg.load_on_start:
+            startup["phase"] = "loading"
             delay = cfg.start_retry_s
             while True:
                 try:
@@ -211,6 +220,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     await asyncio.sleep(delay)
                     delay = min(delay * 2, cfg.start_retry_max_s)
         else:
+            startup["phase"] = "waiting"
             event("waiting_for_model")
             log.info("no model: waiting for POST /admin/load-model")
         selftest.start()
@@ -407,11 +417,16 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         return out
 
     # ---------------------------------------------------------------- probes
+    def _no_model_status() -> str:
+        if holder.loading:
+            return "loading"
+        return "training" if startup["phase"] == "training" else "no model"
+
     @app.get("/healthz")
     async def healthz(response: Response) -> dict:
         """Liveness. Only a loaded model failing its self-test makes it fail."""
         if holder.snap is None:
-            return {"status": "loading" if holder.loading else "waiting for model"}
+            return {"status": _no_model_status()}
         if not selftest.alive():
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
             return {
@@ -426,7 +441,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         snap = holder.snap
         if snap is None:
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-            return {"status": "loading" if holder.loading else "no model"}
+            return {"status": _no_model_status()}
         if cfg.ready_requires_selftest and selftest.last_run_ok is False:
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
             return {"status": "selftest failing", "error": selftest.last_error}
@@ -439,6 +454,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "pod": POD,
             "role": cfg.role,
             "uptime_s": round(time.time() - PROCESS_START, 1),
+            "memory": memory_kb(),
             "ready": holder.snap is not None,
             "startup": startup,
             "model": holder.info(),

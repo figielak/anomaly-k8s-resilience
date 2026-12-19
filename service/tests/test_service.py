@@ -18,7 +18,7 @@ from model import snapshot_io
 
 def test_waiting_b_is_alive_but_not_ready(cfg, make_client):
     c = make_client(cfg)
-    assert c.get("/healthz").json() == {"status": "waiting for model"}
+    assert c.get("/healthz").json() == {"status": "no model"}
     r = c.get("/readyz")
     assert r.status_code == 503 and r.json()["status"] == "no model"
     assert c.post("/predict", json=record()).status_code == 503

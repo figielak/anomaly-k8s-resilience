@@ -16,6 +16,7 @@ import socket
 import sys
 import threading
 import time
+from pathlib import Path
 
 POD = socket.gethostname()  # in Kubernetes the container hostname = pod name
 _role = "?"
@@ -41,3 +42,30 @@ def event(name: str, **fields: object) -> dict:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
     return rec
+
+
+def memory_kb() -> dict[str, int]:
+    """Current and peak resident memory of this process (VmRSS, VmHWM) in kB."""
+    out = {}
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            key = line.split(":", 1)[0]
+            if key in ("VmRSS", "VmHWM"):
+                out[key.lower() + "_kb"] = int(line.split()[1])
+    except OSError:
+        pass
+    return out
+
+
+def release_memory() -> None:
+    """Hand freed heap memory back to the OS (glibc keeps it otherwise).
+
+    After training, pandas/numpy buffers are freed but stay in the process; without
+    this, container A would look several hundred MB heavier than B serving the same model.
+    """
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
