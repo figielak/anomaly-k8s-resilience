@@ -33,7 +33,9 @@ def server(tmp_path):
     auth.add_user(*READ, str(root), "elr")
     handler = type("Handler", (FTPHandler,), {"authorizer": auth})
     srv = FTPServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=srv.serve_forever, kwargs={"timeout": 0.05}, daemon=True)
+    thread = threading.Thread(
+        target=srv.serve_forever, kwargs={"timeout": 0.05}, daemon=True
+    )
     thread.start()
     yield {"root": root, "port": srv.address[1]}
     srv.close_all()
@@ -94,14 +96,20 @@ def test_latest_follows_newest_and_old_versions_stay(server, tmp_path):
 
 def test_no_latest_option_keeps_pointer(server, tmp_path):
     sio.publish(fake_snapshot(tmp_path / "local", "ae-v1"), target(server))
-    sio.publish(fake_snapshot(tmp_path / "local", "ae-v2"), target(server), update_latest=False)
+    sio.publish(
+        fake_snapshot(tmp_path / "local", "ae-v2"), target(server), update_latest=False
+    )
     assert (server["root"] / "snapshots" / "LATEST").read_text().strip() == "ae-v1"
 
 
 def test_missing_version_is_not_found_without_retries(server, tmp_path):
     with pytest.raises(sio.TransferError) as e:
-        sio.fetch(target(server, READ), "ae-v9", tmp_path / "dest", retries=3, backoff_s=5)
-    assert e.value.reason == "not_found"  # returned at once: backoff of 5 s would time out
+        sio.fetch(
+            target(server, READ), "ae-v9", tmp_path / "dest", retries=3, backoff_s=5
+        )
+    assert (
+        e.value.reason == "not_found"
+    )  # returned at once: backoff of 5 s would time out
 
 
 def test_damaged_file_on_server_is_rejected(server, tmp_path):
@@ -116,7 +124,9 @@ def test_damaged_file_on_server_is_rejected(server, tmp_path):
 
 
 def test_server_down_gives_connect_error_after_retries(tmp_path):
-    t = sio.Target("127.0.0.1", 1, "/snapshots", *READ, timeout=0.5)  # nothing listens on port 1
+    t = sio.Target(
+        "127.0.0.1", 1, "/snapshots", *READ, timeout=0.5
+    )  # nothing listens on port 1
     with pytest.raises(sio.TransferError) as e:
         sio.fetch(t, sio.LATEST, tmp_path / "dest", retries=2, backoff_s=0.01)
     assert e.value.reason == "connect"
@@ -144,6 +154,11 @@ def test_parse_uri_reads_credentials_from_env(monkeypatch):
     monkeypatch.setenv("FTP_PASSWORD", "secret")
     t, ref = sio.parse_uri("ftp://model-store:21/snapshots/LATEST")
     assert (t.host, t.port, t.root, t.user, t.password, ref) == (
-        "model-store", 21, "/snapshots", "reader", "secret", "LATEST",
+        "model-store",
+        21,
+        "/snapshots",
+        "reader",
+        "secret",
+        "LATEST",
     )
     assert sio.parse_uri("ftp://model-store/snapshots")[1] is None

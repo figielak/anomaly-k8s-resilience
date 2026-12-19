@@ -231,7 +231,7 @@ def versions(target: Target) -> list[str]:
         raise TransferError("io", str(e)) from e
     finally:
         _quit(ftp)
-    return sorted(names, key=_version_key)
+    return sorted(names, key=version_key)
 
 
 def _fetch_once(target: Target, ref: str, dest: Path) -> dict:
@@ -265,7 +265,11 @@ def _fetch_once(target: Target, ref: str, dest: Path) -> dict:
         _quit(ftp)
 
     t0 = time.perf_counter()
-    verify_sums(tmp)  # IntegrityError propagates: a damaged snapshot is not retried
+    try:
+        verify_sums(tmp)  # a damaged snapshot is not retried
+    except IntegrityError as e:
+        e.version = version  # type: ignore[attr-defined]  # lets callers skip this version
+        raise
     t["verify_sha"] = _ms(t0)
     final = dest / version
     shutil.rmtree(final, ignore_errors=True)
@@ -299,7 +303,7 @@ def _quit(ftp: ftplib.FTP) -> None:
         ftp.close()
 
 
-def _version_key(name: str) -> tuple[int, str]:
+def version_key(name: str) -> tuple[int, str]:
     m = re.search(r"(\d+)$", name)
     return (int(m.group(1)) if m else -1, name)
 

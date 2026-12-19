@@ -93,7 +93,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -115,8 +115,15 @@ def main() -> None:
     ap.add_argument(
         "--threads", type=int, default=int(os.getenv("TORCH_NUM_THREADS", "2"))
     )
-    args = ap.parse_args()
+    return ap
 
+
+def run(args: argparse.Namespace) -> dict:
+    """Train, write the snapshot <out>/<version>/ and return a summary.
+
+    Used by the CLI (main) and by the service in container A (TRAIN_ON_START=1):
+        run(build_parser().parse_args(["--out", "/tmp/x", "--version", "ae-v2"]))
+    """
     torch.set_num_threads(args.threads)
     torch.use_deterministic_algorithms(True)
     t_start = time.perf_counter()
@@ -126,7 +133,7 @@ def main() -> None:
     stats = json.loads(args.stats.read_text())
     for name in ("train.csv", "test.csv"):
         if sha256(args.data_dir / name) != stats["outputs"][name]["sha256"]:
-            raise SystemExit(
+            raise RuntimeError(
                 f"{name} differs from data/stats.json - rerun data/prepare.py"
             )
     features, benign = stats["features"], stats["benign_label"]
@@ -286,7 +293,24 @@ def main() -> None:
         f"total {time.perf_counter() - t_start:.1f} s"
     )
     if not same:
-        raise SystemExit("reloaded snapshot gives different scores")
+        raise RuntimeError("reloaded snapshot gives different scores")
+    return {
+        "version": args.version,
+        "path": str(args.out / args.version),
+        "bytes": sizes["total"],
+        "seconds_data": round(t_data, 2),
+        "seconds_train": round(t_train, 2),
+        "seconds_total": round(time.perf_counter() - t_start, 2),
+        "roc_auc": m["roc_auc"],
+        "f1": at_thr["f1"],
+    }
+
+
+def main() -> None:
+    try:
+        run(build_parser().parse_args())
+    except RuntimeError as e:
+        raise SystemExit(str(e)) from e
 
 
 if __name__ == "__main__":

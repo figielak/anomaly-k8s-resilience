@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -137,14 +138,22 @@ def save(
 # --------------------------------------------------------------------------- load
 
 
-def load(directory: Path) -> Snapshot:
-    """Verify and load a snapshot (see module docstring). Raises SnapshotError."""
+def load(
+    directory: Path, on_stage: Callable[[str, float], None] | None = None
+) -> Snapshot:
+    """Verify and load a snapshot (see module docstring). Raises SnapshotError.
+
+    `on_stage(stage, ms)` is called right after each stage passes (verify_sha,
+    verify_version, load_weights, canary), so a caller can log real timestamps.
+    """
+    done = on_stage or (lambda stage, ms: None)
     directory = Path(directory)
     t: dict[str, float] = {}
 
     t0 = time.perf_counter()
     verify_sums(directory)
     t["verify_sha"] = _ms(t0)
+    done("verify_sha", t["verify_sha"])
 
     t0 = time.perf_counter()
     meta, params, threshold, canary = (
@@ -158,6 +167,7 @@ def load(directory: Path) -> Snapshot:
             "format", f"incomplete metadata: {type(e).__name__}: {e}"
         ) from e
     t["verify_version"] = _ms(t0)
+    done("verify_version", t["verify_version"])
 
     t0 = time.perf_counter()
     model = ae.build(meta["arch"])
@@ -170,11 +180,13 @@ def load(directory: Path) -> Snapshot:
         raise SnapshotError("weights", f"{type(e).__name__}: {e}") from e
     model.eval()
     t["load_weights"] = _ms(t0)
+    done("load_weights", t["load_weights"])
 
     snap = Snapshot(model, params, float(threshold["value"]), meta, canary)
     t0 = time.perf_counter()
     check_canary(snap)
     t["canary"] = _ms(t0)
+    done("canary", t["canary"])
 
     snap.timings_ms = t
     return snap
