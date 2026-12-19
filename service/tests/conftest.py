@@ -1,4 +1,4 @@
-"""Test setup: run the service in-process against the real model files in model/.
+"""Test setup: run the service in-process against the real model files in archive/nslkdd/model/.
 
 Run from the repo root:  pytest service/tests
 """
@@ -13,8 +13,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 # Same layout as in the image: MODEL_DIR has the artifacts, preprocess.py is importable.
-os.environ.setdefault("MODEL_DIR", str(ROOT / "model"))
-sys.path.insert(0, str(ROOT / "model"))
+os.environ.setdefault("MODEL_DIR", str(ROOT / "archive" / "nslkdd" / "model"))
+sys.path.insert(0, str(ROOT / "archive" / "nslkdd" / "model"))
 sys.path.insert(0, str(ROOT / "service"))
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -36,7 +36,7 @@ ATTACK = {
 
 
 def make_client(**overrides) -> TestClient:
-    return TestClient(create_app(Config(model_dir=ROOT / "model", **overrides)))
+    return TestClient(create_app(Config(model_dir=ROOT / "archive" / "nslkdd" / "model", **overrides)))
 
 
 def wait_for(client: TestClient, path: str, code: int, timeout: float = 5.0) -> None:

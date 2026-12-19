@@ -1,6 +1,6 @@
 # Anomaly detection service image = the "snapshot" (deployed only by digest).
 #
-# Build from the REPO ROOT (the model lives in model/, not in service/):
+# Build from the REPO ROOT (the model lives in archive/nslkdd/model/, not in service/):
 #   docker build -f service/Dockerfile -t localhost:5001/ad-service:$(git rev-parse --short HEAD) .
 # What gets into the build context is whitelisted in service/Dockerfile.dockerignore.
 
@@ -24,7 +24,7 @@ COPY --from=deps /opt/venv /opt/venv
 
 WORKDIR /srv
 # The model is IN the image: image digest = exact code + exact model.
-COPY model/model.onnx model/preprocess.json model/threshold.json model/preprocess.py ./model/
+COPY archive/nslkdd/model/model.onnx archive/nslkdd/model/preprocess.json archive/nslkdd/model/threshold.json archive/nslkdd/model/preprocess.py ./model/
 COPY service/app/ ./app/
 
 # Not root - good practice and required by many Kubernetes security policies.

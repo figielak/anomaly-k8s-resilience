@@ -25,7 +25,7 @@ import onnxruntime as ort
 import torch
 from torch import nn
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]  # repo root (moved to archive/nslkdd/model/)
 sys.path.insert(0, str(ROOT))
 from analysis.dataset_stats import COLUMNS, load  # noqa: E402
 from preprocess import transform  # noqa: E402

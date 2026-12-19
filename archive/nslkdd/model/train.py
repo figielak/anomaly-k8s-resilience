@@ -30,7 +30,7 @@ import torch  # noqa: E402
 from sklearn.metrics import precision_recall_fscore_support, roc_auc_score  # noqa: E402
 from torch import nn  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]  # repo root (moved to archive/nslkdd/model/)
 sys.path.insert(0, str(ROOT))
 from analysis.dataset_stats import (  # noqa: E402
     ATTACK_CATEGORY,
