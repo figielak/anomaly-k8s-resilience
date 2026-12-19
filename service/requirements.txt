@@ -1,0 +1,12 @@
+# Environment image: the same for container A (training), B and every strategy.
+# Python 3.12. CPU-only PyTorch wheel (the default PyPI wheel pulls GBs of CUDA).
+# With uv:  uv pip install -r service/requirements.txt --index-strategy unsafe-best-match
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+numpy==2.5.1
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
+# training in container A (TRAIN_ON_START=1): data loading and metrics
+pandas==3.0.5
+scikit-learn==1.9.1
