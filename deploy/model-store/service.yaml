@@ -1,0 +1,16 @@
+# Stable name for the control connection: ftp://model-store:21/snapshots
+# Only port 21 goes through the Service; passive data connections go to the pod IP
+# announced in the PASV reply (see model/snapshot_io.py).
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-store
+  labels:
+    app: model-store
+spec:
+  selector:
+    app: model-store
+  ports:
+    - name: ftp
+      port: 21
+      targetPort: ftp

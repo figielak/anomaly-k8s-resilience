@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-store
+  labels:
+    app: model-store
+spec:
+  replicas: 1
+  # One pod, one RWO volume: the old pod must release the volume before the new one starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: model-store
+  template:
+    metadata:
+      labels:
+        app: model-store
+    spec:
+      # On the control-plane node, not on a worker: the volume lives on the pod's node, and
+      # F6 (stopping a worker) must take down the AE pods, not the snapshot store.
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: ftp
+          image: localhost:5001/model-store
+          env:
+            - name: FTP_ROOT
+              value: /srv/ftp
+            - name: FTP_PORT
+              value: "2121"
+            - name: FTP_PASV_PORTS
+              value: "30000-30009"
+            - name: FTP_PERMIT_FOREIGN
+              value: "0"
+            - name: FTP_PUBLISHER_USER
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: publisher-user}}
+            - name: FTP_PUBLISHER_PASSWORD
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: publisher-password}}
+            - name: FTP_READER_USER
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: reader-user}}
+            - name: FTP_READER_PASSWORD
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: reader-password}}
+          ports:
+            - name: ftp
+              containerPort: 2121
+            # Passive data ports: clients connect to the pod IP directly (not via the Service).
+            - {name: pasv-0, containerPort: 30000}
+            - {name: pasv-1, containerPort: 30001}
+            - {name: pasv-2, containerPort: 30002}
+            - {name: pasv-3, containerPort: 30003}
+            - {name: pasv-4, containerPort: 30004}
+            - {name: pasv-5, containerPort: 30005}
+            - {name: pasv-6, containerPort: 30006}
+            - {name: pasv-7, containerPort: 30007}
+            - {name: pasv-8, containerPort: 30008}
+            - {name: pasv-9, containerPort: 30009}
+          readinessProbe:
+            tcpSocket: {port: ftp}
+            periodSeconds: 2
+          livenessProbe:
+            tcpSocket: {port: ftp}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          volumeMounts:
+            - name: data
+              mountPath: /srv/ftp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: model-store

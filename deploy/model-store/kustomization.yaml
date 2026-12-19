@@ -1,0 +1,22 @@
+# model-store: FTP server holding model snapshots (/snapshots/ae-vN + LATEST).
+# Deployed once per cluster, independently of the recovery strategy:
+#   kubectl apply -k deploy/model-store        (make ftp)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+# Lab-only credentials, committed on purpose: FTP sends them in clear text anyway and the
+# server is reachable only inside the cluster. Production: SFTP or S3 (MinIO) + a real secret store.
+secretGenerator:
+  - name: model-store-ftp
+    literals:
+      - publisher-user=publisher
+      - publisher-password=b0af6090c571ce2b75306bd2
+      - reader-user=reader
+      - reader-password=79bbe00c6545918d1de810cb
+# Image pinned by digest; `make ftp-image` builds, pushes and rewrites this line. Never :latest.
+images:
+  - name: localhost:5001/model-store
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 # set by make ftp-image

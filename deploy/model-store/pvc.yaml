@@ -1,0 +1,14 @@
+# Snapshots survive restarts of the FTP pod. kind's default StorageClass ("standard",
+# local-path provisioner) creates a directory on the node where the pod runs, so the
+# volume is tied to that node - the Deployment pins the pod to the control-plane node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-store
+  labels:
+    app: model-store
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi

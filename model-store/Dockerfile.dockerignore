@@ -1,0 +1,7 @@
+# Build context = repo root: send only what the image needs (whitelist).
+*
+!model-store/requirements.txt
+!model-store/server.py
+!model/__init__.py
+!model/snapshot_io.py
+**/__pycache__
