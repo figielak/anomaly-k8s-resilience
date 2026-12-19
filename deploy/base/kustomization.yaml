@@ -3,9 +3,8 @@ kind: Kustomization
 resources:
   - deployment.yaml
   - service.yaml
-# „Migawka”: niezmienny obraz przypięty po digeście. Ten wpis aktualizuje CI/CD
-# (Część 03); na razie ręcznie po `docker push`. Nigdy :latest.
+# Environment image (Python + PyTorch + code, no weights), deployed only by digest, never
+# :latest. The digest is written by `make env-image` (later by the CI/CD pipeline).
 images:
-  - name: localhost:5001/ad-service
-    digest: sha256:132eaed2870c2e528771e875c389449cb860c05eeb39b4cbf088eb2880c2bd09 # 9597498 – AE (ONNX) + watchdog
-    # poprzednio: sha256:6ac9becc01e6529c7136617902e71e8a1d28f4b526e6a6bae4a60ffd427ed0a6 (0.1.0 – atrapa, Część 01)
+  - name: localhost:5001/ad-env
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 # set by make env-image

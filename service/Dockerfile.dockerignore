@@ -1,0 +1,12 @@
+# Build context = repo root: send only what the image needs (whitelist).
+# Snapshots (model/snapshots/), data (data/) and tests never enter the image.
+*
+!service/requirements.txt
+!service/app/
+!model/__init__.py
+!model/ae.py
+!model/preprocess.py
+!model/snapshot.py
+!model/snapshot_io.py
+!model/train.py
+**/__pycache__
