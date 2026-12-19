@@ -1,12 +1,12 @@
 # Dokumentacja
 
 Opis tego, jak zbudowano stanowisko badawcze, jakich danych użyto i jakie wyniki uzyskano.
-Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i plików w `results/`.
+Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i `data/` oraz z plików w `results/` i `data/stats.json`.
 
 | Dokument | Zawartość |
 |---|---|
 | [01-srodowisko.md](01-srodowisko.md) | klaster Kubernetes, sposób wdrożenia usługi, metoda pomiaru, pierwszy pomiar |
-| [02-zbior-danych.md](02-zbior-danych.md) | zbiór NSL-KDD: pochodzenie, budowa rekordu, statystyki |
+| [02-zbior-danych.md](02-zbior-danych.md) | zbiór CIC-IoT2023: pochodzenie, budowa rekordu, fragment i podział 80/20, ograniczenia |
 | [03-model.md](03-model.md) | autoenkoder: uczenie, próg, wyniki, format ONNX |
 | [04-usluga.md](04-usluga.md) | usługa: endpointy, walidacja danych, watchdog, wywoływanie awarii, obraz |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

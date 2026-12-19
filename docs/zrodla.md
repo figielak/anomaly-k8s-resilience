@@ -1,6 +1,24 @@
 # Źródła
 
 ```bibtex
+@article{Neto2023,
+  author  = {Neto, Euclides Carlos Pinto and Dadkhah, Sajjad and Ferreira, Raphael and Zohourian, Alireza
+             and Lu, Rongxing and Ghorbani, Ali A.},
+  title   = {{CICIoT2023}: A Real-Time Dataset and Benchmark for Large-Scale Attacks in {IoT} Environment},
+  journal = {Sensors},
+  volume  = {23},
+  number  = {13},
+  pages   = {5941},
+  year    = {2023},
+  url     = {https://www.mdpi.com/1424-8220/23/13/5941}
+}
+
+@misc{CICIoT2023,
+  title        = {{CIC IoT} Dataset 2023},
+  howpublished = {Canadian Institute for Cybersecurity, University of New Brunswick},
+  url          = {https://www.unb.ca/cic/datasets/iotdataset-2023.html}
+}
+
 @inproceedings{Tavallaee2009,
   author    = {Tavallaee, Mahbod and Bagheri, Ebrahim and Lu, Wei and Ghorbani, Ali A.},
   title     = {A Detailed Analysis of the {KDD CUP 99} Data Set},
