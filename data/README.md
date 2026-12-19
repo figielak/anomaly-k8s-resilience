@@ -51,6 +51,5 @@ Known properties (details in `stats.json`):
 | `prepare.py` | yes | merge, checks, split, statistics |
 | `stats.json` | yes | counts per class and split, feature statistics, ranges, output sums |
 | `ciciot2023/` | no | raw files and the split |
-| `download_nslkdd.sh` | yes | old NSL-KDD dataset (previous project version) |
 
 In the cluster this directory is mounted into the containers as `/data` (kind `extraMounts` → `hostPath`).

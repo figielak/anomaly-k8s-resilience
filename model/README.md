@@ -74,5 +74,3 @@ the high F1 comes mostly from the window size that differs between benign and at
 Timing (AMD Ryzen 7 7735U, 2 threads): data loading 4.6 s, training 1.6 s, whole script 7.9 s;
 loading the snapshot back 3.6 ms (SHA 0.3, version 0.9, weights 1.6, canary 0.8). The reloaded snapshot
 gives bit-identical scores on the whole test split.
-
-The previous NSL-KDD/ONNX model is kept in `archive/nslkdd/model/`.

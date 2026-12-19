@@ -39,7 +39,6 @@ Opis migawki: [03-model.md](03-model.md), magazyn migawek: [05-magazyn-migawek.m
 |---|---|---|
 | **cold** | 1 | usługa jest niedostępna, dopóki Kubernetes nie uruchomi nowego poda z migawki |
 | **hot** | 2, na różnych węzłach | ruch od razu trafia do drugiej repliki, a nowy pod startuje w tle |
-| **hot-prestop** | jak hot | pod przed zamknięciem czeka 5 s, aż przestanie do niego trafiać ruch (wariant do porównania) |
 
 W wariancie hot obie repliki stoją za jednym Service i dzielą ruch (active-active). Reguła `podAntiAffinity`
 nie pozwala umieścić obu replik na jednym węźle, więc awaria węzła nie wyłącza obu naraz.

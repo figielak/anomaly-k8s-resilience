@@ -126,7 +126,7 @@ def run_once(args: argparse.Namespace, rep: int, replicas: int) -> Path:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fault", default="F1", choices=["F1"])
-    p.add_argument("--variant", required=True, choices=["cold", "hot", "hot-prestop"])
+    p.add_argument("--variant", required=True, choices=["cold", "hot"])
     p.add_argument("--cache", default="cache", choices=["cache"], help="nocache – Część 02")
     p.add_argument("--n", type=int, default=5, help="liczba powtórzeń")
     p.add_argument("--start-rep", type=int, default=1)
