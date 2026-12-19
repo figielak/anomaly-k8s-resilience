@@ -1,51 +1,56 @@
-# data/ – NSL-KDD
+# data/ – CIC-IoT2023 (fragment)
 
-Data files are **not committed**. Download them with:
+Data files are **not committed**. Download and prepare them with (Python 3.12 venv):
 
 ```bash
-./data/download.sh
+uv pip install -r data/requirements.txt
+./data/download.sh        # files from manifest.txt → ciciot2023/raw/, SHA-256 verified
+python data/prepare.py    # → ciciot2023/train.csv, ciciot2023/test.csv, stats.json
 ```
 
-Source: NSL-KDD (Tavallaee et al., 2009), official page <https://www.unb.ca/cic/datasets/nsl.html>
-(download behind a form), fetched from the GitHub mirror `defcom17/NSL_KDD`.
+Source: CIC-IoT2023 (Neto et al., 2023), official page <https://www.unb.ca/cic/datasets/iotdataset-2023.html>
+(download behind a form). Fetched from the Hugging Face mirror `bencorn/CIC-IoT-2023`, folder
+`CSV/MERGED_CSV`, pinned to the revision given in `manifest.txt`. The SHA-256 sums in the manifest are
+the Git LFS object ids, so a successful check proves the files are identical to the mirror.
 
-## Verified files
+## Fragment
 
-| File | Rows | SHA-256 |
-|---|---|---|
-| `KDDTrain+.txt` | 125 973 | `1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95` |
-| `KDDTest+.txt`  | 22 544  | `fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84` |
+`Merged01.csv`–`Merged03.csv` out of 63 merged files (≈ 4.7% of the dataset), 425 MiB.
+Each merged file is a shuffled mix of all classes, so the fragment keeps the class proportions.
+
+| | Rows |
+|---|---|
+| read | 2 158 185 |
+| dropped (NaN/Inf in `Rate`, `Std`, `Variance`) | 44 |
+| kept | 2 158 141 |
+| exact duplicates (kept, almost all flood attacks) | 735 813 |
+| train (80%) / test (20%), stratified by `Label`, seed 42 | 1 726 512 / 431 629 |
+| `BENIGN` in train / test | 40 539 / 10 135 (2.35%) |
+
+Only 17 of the 10 135 benign test rows also occur in the benign training rows.
 
 ## Format
 
-CSV without header, 43 columns:
+CSV with header, 39 numeric features + `Label` (34 values: `BENIGN` and 33 attacks, upper case).
+The merged files have **39 features, not the 46** listed on the official page (no `flow_duration`,
+`Duration`, `Srate`, `Drate`, `urg_count`, `Magnitue`, `Radius`, `Covariance`, `Weight`; new
+`Time_To_Live`, `IGMP`).
 
-- columns 1–41: features (38 numeric + 3 categorical),
-- column 42: label (`normal` or an attack name),
-- column 43: difficulty level (number of classifiers that got the record right; **not a feature**, dropped).
+Known properties (details in `stats.json`):
 
-Categorical columns (one-hot encoded in the model):
+- `Telnet` and `SMTP` are constant (0) in benign training rows → scaling must not divide by zero.
+- `AVG` and `Tot size` are identical in every row.
+- `Number` (packets in the aggregation window) is 10 in 99.9% of benign rows and 100 in most attack rows.
 
-| Column | Name | Distinct values (train) |
+## Files
+
+| File | Committed | Content |
 |---|---|---|
-| 2 | `protocol_type` | 3 (`tcp`, `udp`, `icmp`) |
-| 3 | `service` | 70 |
-| 4 | `flag` | 11 |
+| `manifest.txt` | yes | mirror revision, file list, sizes, SHA-256 |
+| `download.sh` | yes | download + verification |
+| `prepare.py` | yes | merge, checks, split, statistics |
+| `stats.json` | yes | counts per class and split, feature statistics, ranges, output sums |
+| `ciciot2023/` | no | raw files and the split |
+| `download_nslkdd.sh` | yes | old NSL-KDD dataset (previous project version) |
 
-## Label distribution
-
-| File | normal | attack | attack types |
-|---|---|---|---|
-| Train | 67 343 (53.5%) | 58 630 | 22 |
-| Test  | 9 711 (43.1%)  | 12 833 | 37 |
-
-17 attack types appear **only in the test set** (e.g. `apache2`, `mailbomb`, `mscan`,
-`processtable`, `saint`, `snmpguess`). This suits an autoencoder: it is trained only on
-`normal` traffic, so it does not need to have seen an attack to flag it.
-
-## Use in the project
-
-- `model/train.py` – trains on `normal` rows of `KDDTrain+.txt`, evaluates on `KDDTest+.txt`.
-- `experiments/simulator.py` – replays `KDDTest+.txt` records to `/predict`.
-- In the cluster, this directory is mounted into the AE container as `/data`
-  (kind `extraMounts` → `hostPath`) and read by `POST /batch`.
+In the cluster this directory is mounted into the containers as `/data` (kind `extraMounts` → `hostPath`).

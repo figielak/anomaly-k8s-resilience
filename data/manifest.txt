@@ -1,0 +1,13 @@
+# CIC-IoT2023 fragment used in the project.
+# Source: HF mirror bencorn/CIC-IoT-2023, folder CSV/MERGED_CSV (official merged CSVs,
+# 39 features + Label), pinned revision below. Official page (download behind a form):
+# https://www.unb.ca/cic/datasets/iotdataset-2023.html
+# The SHA-256 sums are the Git LFS object ids reported by the Hugging Face API.
+#
+# revision: dac6afc7c1f6242202abf6059932e4c4d166e662
+#
+# Format: <sha256>  <size in bytes>  <file name>
+# To use a bigger fragment, add more MergedNN.csv lines (sums: HF API tree endpoint).
+8b43d6552a8cafd3b0ca2cedf6464ca3fe644d7fc9bb5dfe906368f1542792fe  147115614  Merged01.csv
+0745a3649a5688616ce58f58fc68d18bfc652ad0b0760b5f486e6976925f001b  154639360  Merged02.csv
+e6778136da45bf8aec9a3e5b597bb706ea1056c2908a8bbef4a6aea19dc751fa  144064311  Merged03.csv

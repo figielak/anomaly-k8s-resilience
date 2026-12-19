@@ -6,10 +6,15 @@ venv/
 *.egg-info/
 .pytest_cache/
 
-# Dane: duże pliki NSL-KDD pobiera skrypt, nie commitujemy ich
+# Dane: duże pliki (CIC-IoT2023, NSL-KDD) pobierają skrypty, nie commitujemy ich.
+# Commitujemy skrypty, manifest z sumami i statystyki (dowód do raportu).
 data/*
 !data/README.md
 !data/*.sh
+!data/*.py
+!data/manifest.txt
+!data/requirements.txt
+!data/stats.json
 
 # Wyniki: results/raw ZOSTAJE w repo (to dowód pomiarów)
 results/processed/*.tmp
