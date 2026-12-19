@@ -22,11 +22,16 @@ Lokalny rejestr sprawia, że węzeł naprawdę pobiera obraz, więc czas pobiera
 
 ## Migawka usługi
 
-Odpowiednikiem migawki (obrazu .ISO), z której odtwarza się usługę, jest **obraz kontenera wskazany przez digest**,
-np. `localhost:5001/ad-service@sha256:132eaed…`. Digest to skrót zawartości obrazu, więc jednoznacznie
-identyfikuje dokładnie jeden obraz. Tag (np. `:latest`) można przenieść na inny obraz, dlatego w manifestach
-go nie używamy. Po awarii Kubernetes tworzy nowy kontener z tego samego, identycznego obrazu.
-Obraz zawiera kod usługi i model, więc odtworzona usługa ma dokładnie ten sam model (opis: [04-usluga.md](04-usluga.md)).
+W pierwszej wersji projektu migawką był **obraz kontenera wskazany przez digest** (np. `ad-service@sha256:132eaed…`),
+zawierający kod usługi i model. Kubernetes odtwarzał z niego identyczny kontener.
+
+Obecnie te dwie rzeczy są rozdzielone:
+
+- **obraz kontenera** (nadal wskazywany przez digest, nigdy przez tag `:latest`) zawiera tylko środowisko:
+  Pythona, biblioteki i kod,
+- **migawka modelu** zawiera tylko wyuczony stan modelu i jest przechowywana na serwerze FTP w klastrze.
+
+Opis migawki: [03-model.md](03-model.md), magazyn migawek: [05-magazyn-migawek.md](05-magazyn-migawek.md).
 
 ## Warianty wdrożenia
 

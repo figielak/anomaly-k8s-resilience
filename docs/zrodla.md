@@ -62,6 +62,19 @@
   url   = {https://pytorch.org/docs/stable/notes/serialization.html}
 }
 
+@misc{RFC959,
+  author       = {Postel, Jon and Reynolds, Joyce},
+  title        = {File Transfer Protocol ({FTP})},
+  howpublished = {RFC 959, IETF},
+  year         = {1985},
+  url          = {https://www.rfc-editor.org/rfc/rfc959}
+}
+
+@misc{pyftpdlib,
+  title = {pyftpdlib -- Extremely fast and scalable {Python} {FTP} server library},
+  url   = {https://github.com/giampaolo/pyftpdlib}
+}
+
 @misc{kind,
   title = {kind -- Kubernetes IN Docker},
   url   = {https://kind.sigs.k8s.io/}

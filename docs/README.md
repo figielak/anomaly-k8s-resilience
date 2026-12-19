@@ -9,4 +9,5 @@ Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i `data/` oraz 
 | [02-zbior-danych.md](02-zbior-danych.md) | zbiór CIC-IoT2023: pochodzenie, budowa rekordu, fragment i podział 80/20, ograniczenia |
 | [03-model.md](03-model.md) | autoenkoder: uczenie, próg, wyniki; migawka modelu: zawartość, sprawdzanie, pomiar |
 | [04-usluga.md](04-usluga.md) | usługa: endpointy, walidacja danych, watchdog, wywoływanie awarii, obraz |
+| [05-magazyn-migawek.md](05-magazyn-migawek.md) | serwer FTP z migawkami: budowa, konta, publikacja bez stanów pośrednich, tryb pasywny, pomiar |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

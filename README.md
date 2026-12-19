@@ -5,70 +5,73 @@ Projekt z przedmiotu *Projektowanie systemów i sieci komputerowych*, Politechni
 
 ## Po co
 
-Usługa detekcji anomalii (IDS oparty na uczeniu maszynowym, tu: autoenkoder) chroni sieć tylko wtedy, gdy działa.
-Każda chwila jej niedostępności to okno, w którym atak przechodzi niezauważony. Ręczne wdrażanie i odtwarzanie
-jest wolne i niepowtarzalne. W projekcie budujemy zautomatyzowany mechanizm wdrażania (CI/CD) i odtwarzania
-(Kubernetes, odtworzenie z niezmiennej „migawki”, czyli obrazu kontenera przypiętego po digeście) z wielowarstwowymi
-watchdogami. Następnie mierzymy, z jakich etapów składa się odtworzenie po różnych awariach, ile trwa
-i czy utrzymywanie gorącej kopii usługi jest warte swojego kosztu.
+Usługa detekcji anomalii (IDS oparty na uczeniu maszynowym, tu: autoenkoder) chroni sieć tylko wtedy, gdy działa,
+a jej wartością jest wyuczony model. Kubernetes potrafi sam odtworzyć kontener, ale nie odtwarza tego, czego model
+się nauczył. W projekcie opracowujemy i mierzymy mechanizm przenoszenia wyuczonego modelu PyTorch (**migawki**)
+z kontenera A do kontenera B z gotowym środowiskiem, bez ponownego uczenia, zautomatyzowany przez Kubernetes,
+watchdogi i CI/CD. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopią.
 
 ## Pytania badawcze
 
-- **RQ1:** Z jakich etapów składa się automatyczne odtworzenie usługi po awarii i który dominuje?
-- **RQ2:** O ile gorąca kopia skraca przestój względem zimnego startu z migawki i ile kosztuje (CPU/RAM)?
-- **RQ3:** Który mechanizm (watchdog) wykrywa który typ awarii, w jakim czasie, i których awarii restart NIE naprawia?
+- **RQ1:** Ile kosztuje odtworzenie usługi z ponownym uczeniem w porównaniu z przeniesieniem migawki modelu?
+- **RQ2:** Z jakich etapów składa się przeniesienie modelu do drugiego kontenera i który dominuje (cold, warm, hot)?
+- **RQ3:** Ile kosztuje utrzymywanie gotowości (pusty kontener B, kontener B z modelem) i kiedy to się opłaca?
+- **RQ4:** Które awarie wykrywa który watchdog (także uszkodzoną migawkę i niezgodną wersję środowiska)
+  i których awarii przeniesienie ani restart nie naprawia?
 
 ## Struktura
 
 | Katalog | Zawartość |
 |---|---|
 | `cluster/` | konfiguracja klastra kind (1 control plane + 2 workery) |
-| `model/` | trening autoenkodera (PyTorch) i migawka modelu |
-| `service/` | usługa FastAPI z modelem i watchdogami, Dockerfile |
-| `deploy/` | manifesty Kubernetes (Kustomize): warianty `cold`, `hot`, `hot-prestop` |
+| `data/` | pobieranie i przygotowanie zbioru CIC-IoT2023, statystyki |
+| `model/` | trening autoenkodera (PyTorch), migawka modelu, przesyłanie migawki przez FTP |
+| `model-store/` | serwer FTP z migawkami (obraz) |
+| `service/` | usługa FastAPI z modelem i watchdogami (poprzednia wersja, ONNX; do przebudowy) |
+| `deploy/` | manifesty Kubernetes (Kustomize): `model-store/`; warianty usługi `cold`, `hot`, `hot-prestop` (poprzednia wersja) |
 | `experiments/` | prober, watcher, symulator ruchu, skrypty awarii |
 | `results/` | surowe pomiary, dane przetworzone, wykresy |
 | `analysis/` | liczenie metryk i generowanie wykresów |
 | `report/` | raport w LaTeX |
-| `docs/` | dokumentacja: środowisko, zbiór danych, model, usługa, źródła |
+| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, źródła |
+| `archive/` | poprzedni model (NSL-KDD, ONNX) |
 
 ## Stan projektu
 
 | Element | Stan |
 |---|---|
 | Klaster kind (1 control plane + 2 workery), lokalny rejestr, metrics-server | działa |
-| Model: autoenkoder trenowany na ruchu normalnym NSL-KDD, eksport ONNX | ROC-AUC 0,966 na KDDTest+ |
-| Usługa: `/predict`, `/batch`, walidacja danych, watchdog aplikacji, endpointy awarii | działa w klastrze, 23 testy |
-| Migawka: obraz z modelem przypięty po digeście | `ad-service@sha256:132eaed…`, 104 MB |
-| Pomiar: prober (co 100 ms, przez NodePort), runner eksperymentu F1 | działa |
-| Symulator ruchu, watcher zdarzeń, skrypty awarii F1–F6, pełne serie pomiarów | w toku |
-| CI/CD (GitHub Actions), `Makefile`, wykresy, raport | kolejne etapy |
-
-Opis usługi i watchdogów: [docs/04-usluga.md](docs/04-usluga.md).
+| Zbiór CIC-IoT2023: fragment 2,16 mln rekordów, 39 cech, podział 80/20 | `data/stats.json` |
+| Model: autoenkoder PyTorch uczony na ruchu normalnym | ROC-AUC 0,994, uczenie 1,6 s |
+| Migawka modelu: wagi + skalowanie + próg + rekordy kontrolne + sumy SHA-256 | `ae-v1`, 146 KB, wczytanie 3,6 ms |
+| Magazyn migawek: serwer FTP w klastrze, przesył między podami na różnych węzłach | publikacja 37 ms, pobranie 14 ms |
+| Usługa z wczytywaniem migawki, strategie zero/cold/warm/hot, failover-controller | kolejne etapy |
+| Eksperymenty awarii, CI/CD, wykresy, raport | kolejne etapy |
 
 ## Szybki start
 
-Do czasu dodania `Makefile` kroki wykonuje się ręcznie, z katalogu głównego repozytorium
-(wymagane: Docker, kind, kubectl, Python 3.11+).
+Z katalogu głównego repozytorium (wymagane: Docker, kind, kubectl, uv).
 
 ```bash
-./data/download_nslkdd.sh                                  # NSL-KDD do data/ (montowane w klastrze jako /data)
-./cluster/create.sh                                 # klaster kind + rejestr localhost:5001 + metrics-server
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install -r data/requirements.txt
+uv pip install -r model/requirements.txt --index-strategy unsafe-best-match
 
-# migawka: obraz z modelem, tag = commit
-IMG=localhost:5001/ad-service:$(git rev-parse --short HEAD)
-docker build -f service/Dockerfile -t $IMG .
-docker push $IMG                                    # wypisuje digest; jest przypięty w deploy/base/kustomization.yaml
+./data/download.sh && python data/prepare.py     # fragment CIC-IoT2023 → data/ciciot2023/, data/stats.json
+python -m model.train                           # migawka → model/snapshots/ae-v1/
+pytest model/tests -q                           # migawka, weryfikacja, przesył FTP
 
-kubectl apply -k deploy/overlays/cold               # albo: hot, hot-prestop
-kubectl rollout status deploy/ad-service
-curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' -d @service/app/canary.json
+make cluster                                    # klaster kind + rejestr localhost:5001 + metrics-server
+make ftp-image ftp                              # serwer FTP z migawkami (obraz przypięty po digeście)
+make ftp-e2e                                    # publikacja na jednym węźle, pobranie na drugim
 ```
 
-Wdrażany jest zawsze obraz o digeście zapisanym w `deploy/base/kustomization.yaml`, a nie ostatnio zbudowany.
-Testy usługi: `pip install -r service/requirements-dev.txt && pytest service/tests`.
+## Poprzednia wersja (NSL-KDD, ONNX)
 
-## Demo: ręczny eksperyment F1 (usunięcie poda)
+Poniższe demo dotyczy pierwszej wersji projektu, w której migawką był obraz kontenera z modelem.
+Wyniki tych pomiarów zostają jako punkt odniesienia: odtworzenie samego kontenera bez stanu.
+
+### Demo: ręczny eksperyment F1 (usunięcie poda)
 
 **Cel:** zmierzyć, jak długo usługa jest niedostępna, gdy Kubernetes musi zastąpić usunięty pod.
 Porównujemy dwa warianty: **cold** (1 replika, czyli zimny start z migawki) i **hot** (2 repliki za jednym Service).
@@ -80,7 +83,7 @@ więc mierzy dostępność modelu, a nie samego serwera HTTP. Po około 10 s rę
 > (`python experiments/run_experiment.py --variant cold --n 5`), który zapisuje też `meta.json`
 > z dokładnym czasem wstrzyknięcia awarii.
 
-### Przygotowanie
+#### Przygotowanie
 
 ```bash
 kubectl get nodes                                  # 3 węzły w stanie Ready
@@ -90,21 +93,21 @@ curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' \
      -d @service/app/canary.json                   # usługa odpowiada, można mierzyć
 ```
 
-### Przebieg jednego powtórzenia (3 terminale)
+#### Przebieg jednego powtórzenia (3 terminale)
 
-#### Terminal 1: obserwacja podów
+##### Terminal 1: obserwacja podów
 
 ```bash
 kubectl get pods -l app=ad-service -o wide -w
 ```
 
-#### Terminal 2: prober (60 s)
+##### Terminal 2: prober (60 s)
 
 ```bash
 python experiments/prober.py --duration 60 --out /tmp/f1-manual/cold_r01.csv
 ```
 
-#### Terminal 3: wstrzyknięcie awarii, około 10 s po starcie probera
+##### Terminal 3: wstrzyknięcie awarii, około 10 s po starcie probera
 
 - wariant **cold** (usuwamy jedyny pod):
 
@@ -123,7 +126,7 @@ python experiments/prober.py --duration 60 --out /tmp/f1-manual/cold_r01.csv
 Przed kolejnym powtórzeniem poczekaj, aż wszystkie pody będą `Running` i `1/1` (w hot: oba, na różnych węzłach).
 Każdy wariant powtarzamy 3–5 razy. Zmiana wariantu: `kubectl apply -k deploy/overlays/hot`.
 
-### Wynik
+#### Wynik
 
 ```bash
 python analysis/metrics.py /tmp/f1-manual/cold_r*.csv
@@ -132,7 +135,7 @@ python analysis/metrics.py /tmp/f1-manual/hot_r*.csv
 
 Dla każdego powtórzenia skrypt liczy przestój (najdłuższe okno ciągłych błędów) i liczbę nieudanych żądań.
 
-### Co widać podczas demo
+#### Co widać podczas demo
 
 - **cold:** terminal 1 pokazuje kolejne etapy odtwarzania: stary pod przechodzi w `Terminating`,
   a nowy w `Pending`, `ContainerCreating`, `Running 0/1` i `Running 1/1`. Usługa jest niedostępna do momentu,
