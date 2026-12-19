@@ -57,6 +57,11 @@
   url          = {https://www.unb.ca/cic/datasets/nsl.html}
 }
 
+@misc{PyTorchSerialization,
+  title = {Serialization semantics -- {PyTorch} documentation},
+  url   = {https://pytorch.org/docs/stable/notes/serialization.html}
+}
+
 @misc{kind,
   title = {kind -- Kubernetes IN Docker},
   url   = {https://kind.sigs.k8s.io/}
