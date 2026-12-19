@@ -4,7 +4,7 @@
 REG     := localhost:5001
 GIT_SHA := $(shell git rev-parse --short HEAD)
 
-.PHONY: cluster ftp-image ftp ftp-e2e env-image env-smoke
+.PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
 	./cluster/create.sh
@@ -48,8 +48,19 @@ env-image:
 	  sed -i "s|digest: sha256:[0-9a-f]* *# set by make env-image.*|digest: $$D # set by make env-image ($(GIT_SHA))|" \
 	    deploy/base/kustomization.yaml; \
 	  echo "ad-env @ $$D (pinned in deploy/base/kustomization.yaml)"
-	@echo "image size: $$(docker image inspect --format='{{.Size}}' $(ENV_IMG) | numfmt --to=iec --suffix=B)"
-	@docker run --rm --entrypoint sh $(ENV_IMG) -c 'du -sh /opt/venv /opt/venv/lib/python3.12/site-packages/torch /app'
+	@$(MAKE) --no-print-directory env-size
+
+# Image size as a node sees it: compressed layers pulled from the registry, and the
+# unpacked size per part (largest Python packages first).
+env-size:
+	@D=$$(grep -o 'sha256:[0-9a-f]* # set by make env-image' deploy/base/kustomization.yaml | cut -d' ' -f1); \
+	  curl -s -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json" \
+	    http://$(REG)/v2/ad-env/manifests/$$D | python3 -c "import json,sys,urllib.request as u; \
+	m=json.load(sys.stdin); \
+	m=m if 'layers' in m else json.load(u.urlopen(u.Request('http://$(REG)/v2/ad-env/manifests/'+[x['digest'] for x in m['manifests'] if x.get('platform',{}).get('architecture')=='amd64'][0], headers={'Accept':'application/vnd.oci.image.manifest.v1+json'}))); \
+	print('pulled by a node (compressed layers): %.0f MB' % (sum(l['size'] for l in m['layers'])/1e6))"
+	@docker run --rm --entrypoint sh $(ENV_IMG) -c 'echo "unpacked (MB):"; du -sm / --exclude=/proc --exclude=/sys 2>/dev/null | sed "s|/$$| whole image|"; \
+	  du -sm /usr/local /opt/venv /app; cd /opt/venv/lib/python3.12/site-packages && du -sm * | sort -rn | head -6'
 
 # Start the image locally as an empty container B and time `docker run` -> /healthz 200
 # (interpreter + torch import + FastAPI, no model). Uses host port 18000.

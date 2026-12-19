@@ -7,4 +7,4 @@ resources:
 # :latest. The digest is written by `make env-image` (later by the CI/CD pipeline).
 images:
   - name: localhost:5001/ad-env
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 # set by make env-image
+    digest: sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000 # set by make env-image (ae423b6)
