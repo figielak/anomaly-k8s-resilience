@@ -59,16 +59,30 @@ echo "== 4. B's SHA256SUMS == local SHA256SUMS, B verifies its own files"
 kubectl exec ftp-client-b -- cat "/tmp/snapshots/$VERSION/SHA256SUMS" | diff - "$SNAP/SHA256SUMS"
 kubectl exec ftp-client-b -- sh -c "cd /tmp/snapshots/$VERSION && sha256sum -c SHA256SUMS"
 
-echo "== 5. B tries to publish -> must be refused (denied, exit 4)"
-kubectl exec ftp-client-b -- mkdir -p /tmp/copy
-kubectl exec ftp-client-b -- cp -r "/tmp/snapshots/$VERSION" /tmp/copy/
+echo "== 5. B tries to publish a NEW version -> must be refused (denied, exit 4)"
+# A new name is needed: for an existing version publish stops earlier with "exists",
+# which only needs read access and would not test the reader's write permission.
+kubectl exec ftp-client-b -- python -c "
+import json, shutil
+from pathlib import Path
+from model.snapshot_io import write_sums
+d = Path('/tmp/copy/ae-denied')
+shutil.rmtree(d, ignore_errors=True)
+shutil.copytree('/tmp/snapshots/$VERSION', d)
+m = json.loads((d / 'meta.json').read_text())
+m['version'] = 'ae-denied'
+(d / 'meta.json').write_text(json.dumps(m))
+write_sums(d)
+"
 set +e
-kubectl exec ftp-client-b -- python -m model.snapshot_io publish "/tmp/copy/$VERSION" "$URI"
+kubectl exec ftp-client-b -- python -m model.snapshot_io publish /tmp/copy/ae-denied "$URI" --no-latest
 rc=$?
 set -e
 [[ $rc -eq 4 ]] || { echo "FAIL: expected exit 4, got $rc"; exit 1; }
 
-echo "== 6. versions on the server"
-kubectl exec ftp-client-b -- python -m model.snapshot_io list "$URI"
+echo "== 6. versions on the server (ae-denied must not be there)"
+LIST="$(kubectl exec ftp-client-b -- python -m model.snapshot_io list "$URI")"
+echo "$LIST"
+if grep -q ae-denied <<<"$LIST"; then echo "FAIL: reader managed to write"; exit 1; fi
 
 echo "== OK: snapshot $VERSION moved from $(kubectl get pod ftp-client-a -o jsonpath='{.spec.nodeName}') to $(kubectl get pod ftp-client-b -o jsonpath='{.spec.nodeName}') via model-store, sums match"

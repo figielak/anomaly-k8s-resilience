@@ -19,4 +19,4 @@ secretGenerator:
 # Image pinned by digest; `make ftp-image` builds, pushes and rewrites this line. Never :latest.
 images:
   - name: localhost:5001/model-store
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 # set by make ftp-image
+    digest: sha256:d920affa60517a57e30ca04559c31b4d913eb12fb0898720ed79816747b28825 # set by make ftp-image (7b6f363)
