@@ -11,7 +11,7 @@ containerdConfigPatches:
       config_path = "/etc/containerd/certs.d"
 nodes:
   - role: control-plane
-    # NodePort 30080 (Service ad-service) → http://localhost:8080 na hoście.
+    # NodePort 30080 (Service ad) → http://localhost:8080 na hoście.
     # NodePort jest otwarty na każdym węźle, więc wystarczy mapowanie na jednym.
     extraPortMappings:
       - containerPort: 30080
@@ -19,7 +19,7 @@ nodes:
         listenAddress: "127.0.0.1"
         protocol: TCP
   - role: worker
-    # Zbiór NSL-KDD z hosta → /data w węźle → hostPath w podzie.
+    # Zbiór CIC-IoT2023 (data/) z hosta → /data w węźle → hostPath w podzie.
     extraMounts:
       - hostPath: ./data
         containerPath: /data

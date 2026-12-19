@@ -4,7 +4,7 @@
 REG     := localhost:5001
 GIT_SHA := $(shell git rev-parse --short HEAD)
 
-.PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke
+.PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke deploy load-b
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
 	./cluster/create.sh
@@ -75,3 +75,19 @@ env-smoke:
 	  docker stats --no-stream --format 'memory of an empty B: {{.MemUsage}}' ad-env-smoke; \
 	  docker logs ad-env-smoke 2>&1 | grep '"event"'; \
 	  docker container rm --force ad-env-smoke >/dev/null
+
+# ---------------------------------------------------------------- service in the cluster
+deploy:             ## A (trains + publishes) and an empty B, Service "ad" on localhost:8080
+	@grep -q 'sha256:0\{64\}' deploy/base/kustomization.yaml && { echo "run make env-image first"; exit 1; } || true
+	kubectl apply -k deploy/base
+	kubectl rollout status deploy/ad-b --timeout=120s
+	kubectl rollout status deploy/ad-a --timeout=120s
+	kubectl wait --for=condition=Ready pod -l role=a --timeout=300s
+
+# Ask B to fetch, verify and load the snapshot (what the failover-controller will do).
+# Called from inside B's pod, so no port-forward. URI=... selects another snapshot.
+load-b:
+	kubectl exec deploy/ad-b -- python -c "import json, urllib.request as u; \
+	r = u.urlopen(u.Request('http://localhost:8000/admin/load-model', \
+	data=json.dumps({'uri': '$(URI)' or None}).encode(), headers={'Content-Type': 'application/json'}), timeout=120); \
+	print(json.dumps(json.load(r), indent=1))"

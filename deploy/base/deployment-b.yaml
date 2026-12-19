@@ -1,0 +1,86 @@
+# Container B: the same environment image, NO model. Alive but not ready until someone
+# (the failover-controller in M5, or `make load-b`) calls POST /admin/load-model; then it
+# fetches the snapshot from FTP, verifies it (SHA-256, versions, canary) and becomes Ready.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ad-b
+  labels: {app: ad, role: b}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ad, role: b}
+  template:
+    metadata:
+      labels: {app: ad, role: b}
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels: {app: ad}
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: ad
+          image: localhost:5001/ad-env
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: ROLE, value: b}
+            - {name: TRAIN_ON_START, value: "0"}
+            - {name: LOAD_ON_START, value: "0"} # wait for POST /admin/load-model (warm)
+            - {name: MODEL_URI, value: "ftp://model-store:21/snapshots/LATEST"}
+            - name: FTP_USER # reader: download only
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: reader-user}}
+            - name: FTP_PASSWORD
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: reader-password}}
+            - {name: SNAPSHOT_DIR, value: /tmp/snapshots}
+            - {name: SNAPSHOT_FALLBACK, value: "1"} # rejected snapshot -> try older versions
+            - {name: FETCH_RETRIES, value: "3"}
+            - {name: FETCH_TIMEOUT_S, value: "5"}
+            - {name: DATA_DIR, value: /data}
+            - {name: TORCH_NUM_THREADS, value: "2"}
+            - {name: DEBUG_FAULTS, value: "1"}
+            - {name: SELFTEST_INTERVAL_S, value: "5"}
+            - {name: SELFTEST_TIMEOUT_S, value: "1"}
+            - {name: SELFTEST_MAX_AGE_S, value: "15"}
+            - {name: READY_REQUIRES_SELFTEST, value: "1"}
+            - {name: PREDICT_LOCK_TIMEOUT_S, value: "1"}
+            - {name: BAD_INPUT_WINDOW_S, value: "30"}
+            - {name: BAD_INPUT_ALARM_RATIO, value: "0.2"}
+            - {name: BAD_INPUT_MIN_REQUESTS, value: "20"}
+          volumeMounts:
+            - {name: data, mountPath: /data, readOnly: true} # only for POST /batch
+            - {name: snapshots, mountPath: /tmp/snapshots}
+          # Same probes as A (see deployment-a.yaml for the reasoning).
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 1
+            timeoutSeconds: 1
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 1
+            timeoutSeconds: 1
+            successThreshold: 1
+            failureThreshold: 1
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+            terminationGracePeriodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi # empty B measured locally: 168 MiB
+            limits:
+              cpu: "2"
+              memory: 512Mi # B never trains: no pandas/training data in memory
+      volumes:
+        - name: data
+          hostPath: {path: /data, type: Directory}
+        - name: snapshots
+          emptyDir: {sizeLimit: 64Mi}

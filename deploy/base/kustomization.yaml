@@ -1,7 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - deployment.yaml
+  - deployment-a.yaml
+  - deployment-b.yaml
   - service.yaml
 # Environment image (Python + PyTorch + code, no weights), deployed only by digest, never
 # :latest. The digest is written by `make env-image` (later by the CI/CD pipeline).

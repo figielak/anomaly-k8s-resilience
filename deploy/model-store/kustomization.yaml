@@ -9,8 +9,12 @@ resources:
   - service.yaml
 # Lab-only credentials, committed on purpose: FTP sends them in clear text anyway and the
 # server is reachable only inside the cluster. Production: SFTP or S3 (MinIO) + a real secret store.
+# Fixed name (no hash suffix): the service pods in deploy/base refer to it from another
+# kustomization. Cost: changing a password does not restart the pods by itself.
 secretGenerator:
   - name: model-store-ftp
+    options:
+      disableNameSuffixHash: true
     literals:
       - publisher-user=publisher
       - publisher-password=b0af6090c571ce2b75306bd2

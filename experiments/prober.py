@@ -11,7 +11,7 @@ Założenia pomiarowe (ważne dla interpretacji wyników):
   Jeśli żądanie trwa dłużej niż interwał (np. timeout), zaległe takty są pomijane;
   rozdzielczość pomiaru w czasie awarii spada wtedy do ~timeout.
 - ok = 1 tylko dla HTTP 200. Błąd sieciowy → status_code puste, typ błędu w `error`.
-- Treść żądania = poprawny rekord NSL-KDD (domyślnie service/app/canary.json), więc
+- Treść żądania = poprawny rekord CIC-IoT2023 (domyślnie experiments/record_benign.json), więc
   prober mierzy dostępność MODELU, nie samego HTTP: zawieszony model (F4b) daje 503,
   czyli przestój. Pusty `{}` dałby 422 (i alarm złych danych w usłudze).
 
@@ -33,7 +33,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 FIELDS = ["t_wall", "t_mono", "ok", "status_code", "latency_ms", "pod", "error"]
-DEFAULT_BODY_FILE = Path(__file__).resolve().parent.parent / "service" / "app" / "canary.json"
+DEFAULT_BODY_FILE = Path(__file__).resolve().parent / "record_benign.json"
 
 
 def probe(host: str, port: int, method: str, path: str, body: bytes | None, timeout: float) -> dict:
@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--url", default="http://localhost:8080/predict", help="adres usługi (NodePort, nie port-forward)")
     p.add_argument("--method", default="POST")
     p.add_argument("--body-file", type=Path, default=DEFAULT_BODY_FILE,
-                   help="plik z treścią JSON żądania (domyślnie rekord canary)")
+                   help="plik z treścią JSON żądania (domyślnie rekord BENIGN z test.csv)")
     p.add_argument("--body", default=None,
                    help="treść JSON wprost (nadpisuje --body-file); pusty napis = bez treści")
     p.add_argument("--interval", type=float, default=0.1, help="odstęp między żądaniami [s]")
