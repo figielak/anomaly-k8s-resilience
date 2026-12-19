@@ -19,7 +19,6 @@ Unreadable JSON gives reason "format". The service becomes ready only after load
 
 from __future__ import annotations
 
-import hashlib
 import json
 import shutil
 import time
@@ -30,10 +29,10 @@ import numpy as np
 import torch
 
 from model import ae, preprocess
+from model.snapshot_io import FILES, SUMS, IntegrityError, write_sums
+from model.snapshot_io import verify_sums as _verify_files
 
 FORMAT = 1
-FILES = ("model.pt", "preprocess.json", "threshold.json", "canary.json", "meta.json")
-SUMS = "SHA256SUMS"
 CANARY_RTOL = 1e-5
 CANARY_ATOL = 1e-6
 CANARY_MARGIN = 0.01  # skip records whose score is within 1% of the threshold
@@ -135,11 +134,6 @@ def save(
     return sizes
 
 
-def write_sums(directory: Path) -> None:
-    lines = [f"{_sha256(Path(directory) / f)}  {f}" for f in FILES]
-    (Path(directory) / SUMS).write_text("\n".join(lines) + "\n")
-
-
 # --------------------------------------------------------------------------- load
 
 
@@ -187,24 +181,11 @@ def load(directory: Path) -> Snapshot:
 
 
 def verify_sums(directory: Path) -> None:
-    sums_path = Path(directory) / SUMS
-    if not sums_path.is_file():
-        raise SnapshotError("sha", f"{SUMS} missing")
-    expected = {}
-    for line in sums_path.read_text().splitlines():
-        if line.strip():
-            digest, name = line.split(maxsplit=1)
-            expected[name.strip()] = digest
-    if set(expected) != set(FILES):
-        raise SnapshotError(
-            "sha", f"{SUMS} lists {sorted(expected)}, expected {sorted(FILES)}"
-        )
-    for name, digest in expected.items():
-        path = Path(directory) / name
-        if not path.is_file():
-            raise SnapshotError("sha", f"{name} missing")
-        if _sha256(path) != digest:
-            raise SnapshotError("sha", f"{name} does not match {SUMS}")
+    """Files vs SHA256SUMS (shared with model/snapshot_io.py)."""
+    try:
+        _verify_files(directory)
+    except IntegrityError as e:
+        raise SnapshotError("sha", str(e)) from e
 
 
 def check_compat(meta: dict, params: dict, canary: dict) -> None:
@@ -253,14 +234,6 @@ def check_canary(snap: Snapshot) -> None:
 
 
 # --------------------------------------------------------------------------- helpers
-
-
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with Path(path).open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def _write_json(path: Path, obj: dict) -> None:

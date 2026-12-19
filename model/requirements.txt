@@ -8,3 +8,7 @@ pandas==3.0.5
 scikit-learn==1.9.1
 pytest==9.2.0
 ruff==0.17.8
+# Tests of model/snapshot_io.py start a local FTP server (same versions as model-store/).
+pyftpdlib==2.2.0
+pyasyncore==1.0.5
+pyasynchat==1.0.5
