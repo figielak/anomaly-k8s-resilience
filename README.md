@@ -52,7 +52,7 @@ Do czasu dodania `Makefile` kroki wykonuje się ręcznie, z katalogu głównego 
 (wymagane: Docker, kind, kubectl, Python 3.11+).
 
 ```bash
-./data/download.sh                                  # NSL-KDD do data/ (montowane w klastrze jako /data)
+./data/download_nslkdd.sh                                  # NSL-KDD do data/ (montowane w klastrze jako /data)
 ./cluster/create.sh                                 # klaster kind + rejestr localhost:5001 + metrics-server
 
 # migawka: obraz z modelem, tag = commit

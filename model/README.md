@@ -41,7 +41,7 @@ KDDTrain+ (distribution shift).
 ```bash
 python3 -m venv model/.venv && source model/.venv/bin/activate
 pip install -r model/requirements.txt
-./data/download.sh
+./data/download_nslkdd.sh
 python model/train.py          # ~5 s training on CPU
 python model/export_onnx.py    # checks ONNX Runtime == PyTorch on all test records
 ```
