@@ -78,6 +78,36 @@ a_unhealthy → failover_detected → failover_triggered → (B: load_requested 
 Razem ze zdarzeniami z B pozwala to rozłożyć przestój na etapy: wykrycie, polecenie, pobranie, sprawdzenie, wejście
 do ruchu.
 
+## Pierwszy pomiar
+
+Usunięcie poda A (`kubectl delete pod`) przy działającym proberze (żądanie co 100 ms, timeout 500 ms), po jednej próbie
+na strategię. Przestój to najdłuższy ciąg nieudanych żądań (`analysis/metrics.py`). Serie z wieloma powtórzeniami
+są w kolejnym etapie, więc liczby są orientacyjne.
+
+| Strategia | Przestój | Nieudane żądania |
+|---|---|---|
+| zero | 15,4 s | 34 |
+| cold | 4,7 s | 17 |
+| warm | 1,1 s | 11 |
+| hot | 0,1 s | 1 |
+
+W strategii zero nowy kontener od startu procesu do gotowości potrzebował 13,7 s, z czego wczytanie danych zajęło
+4,1 s, a samo uczenie 1,8 s. Resztę stanowi start procesu z PyTorch.
+
+Rozkład przestoju w strategii warm (zdarzenia z controllera i kontenera B):
+
+| Etap | Czas |
+|---|---|
+| controller zauważa usunięcie A | kilka ms |
+| controller sprawdza B i wysyła polecenie | 0,10 s |
+| B pobiera migawkę z FTP (146 KB) | 0,03 s |
+| B sprawdza sumy SHA-256 i wersje, wczytuje wagi | 0,01 s |
+| B przelicza rekordy kontrolne (pierwsze wywołanie PyTorch w procesie) | 0,10 s |
+| Kubernetes zauważa gotowość B przy kolejnej sondzie readiness (co 1 s) | ok. 0,85 s |
+
+Samo przeniesienie modelu trwa ok. 0,27 s. Większość przestoju w warm to czekanie na sondę readiness. Kubernetes nie
+pozwala ustawić jej częściej niż co 1 s, więc to jest dolna granica tej strategii przy obecnej budowie.
+
 ## Uruchomienie
 
 ```bash

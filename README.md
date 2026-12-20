@@ -47,7 +47,7 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | Magazyn migawek: serwer FTP w klastrze, przesył między podami na różnych węzłach | publikacja 37 ms, pobranie 14 ms |
 | Obraz środowiska `ad-env` (Python 3.12 + PyTorch CPU + kod, bez wag) | 414 MB, start pustego kontenera 2,7 s |
 | Usługa: A uczy i publikuje migawkę, B wczytuje ją na polecenie bez restartu | A gotowy po 12 s, B wczytuje model w 170 ms |
-| Strategie zero/cold/warm/hot, failover-controller | wdrożone, ręczne testy usunięcia poda A |
+| Strategie zero/cold/warm/hot, failover-controller | przestój po usunięciu poda A (1 próba): 15,4 / 4,7 / 1,1 / 0,1 s |
 | Eksperymenty awarii, wykresy, raport | kolejne etapy |
 
 ## Szybki start
