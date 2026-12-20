@@ -70,7 +70,7 @@ powtórzenie z kolejnym numerem. `make stages` pomija pliki z tej listy i wypisu
 
 Obecnie odrzucone jest jedno powtórzenie, `F4_hot_r07`: w trakcie pomiaru komputer z klastrem przeszedł w uśpienie.
 Zegar ścienny przesunął się o 21 minut, a zegar monotoniczny (który nie liczy czasu uśpienia) tylko o 111 s; prober
-i watcher nie zapisały nic od 16. do 128. sekundy po awarii.
+i watcher nie zapisały nic od 16. do 128. sekundy po awarii. Zastąpiło je powtórzenie `F4_hot_r11`.
 
 ## Równoważność modelu w A i w B
 

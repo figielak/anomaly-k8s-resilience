@@ -122,7 +122,7 @@ oczekiwania.
 |---|---|---|---|---|---|---|
 | cold | 10 | 21,1 s | 19,5–24,5 s | 1,6 s | 18,4 s | 21,2 s (A z modelem) |
 | warm | 10 | 4,0 s | 3,6–4,2 s | 2,1 s | 18,1 s | 4,1 s (B z modelem po 3,3 s) |
-| hot | 9 | 0,6 s | 0,6–2,4 s | 2,2 s | 21,5 s | druga kopia cały czas w ruchu |
+| hot | 10 | 0,6 s | 0,6–2,4 s | 2,2 s | 21,5 s | druga kopia cały czas w ruchu |
 
 Zawieszony proces nie kończy się sam. Wykrywają go dwie różne sondy:
 
