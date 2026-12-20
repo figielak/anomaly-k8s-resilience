@@ -11,4 +11,5 @@ Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i `data/` oraz 
 | [04-usluga.md](04-usluga.md) | usługa: endpointy, walidacja danych, watchdog, wywoływanie awarii, obraz |
 | [05-magazyn-migawek.md](05-magazyn-migawek.md) | serwer FTP z migawkami: budowa, konta, publikacja bez stanów pośrednich, tryb pasywny, pomiar |
 | [06-strategie.md](06-strategie.md) | strategie odtworzenia zero/cold/warm/hot, failover-controller, wdrożenie |
+| [07-pomiary.md](07-pomiary.md) | eksperyment awarii: reset, prober, watcher, pliki wyników, etapy przestoju; równoważność A i B |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

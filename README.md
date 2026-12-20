@@ -61,7 +61,7 @@ uv pip install -r service/requirements-dev.txt --index-strategy unsafe-best-matc
 
 ./data/download.sh && python data/prepare.py     # fragment CIC-IoT2023 → data/ciciot2023/, data/stats.json
 python -m model.train                           # migawka → model/snapshots/ae-v1/
-pytest model/tests service/tests controller/tests -q  # migawka, FTP, usługa, controller
+pytest model/tests service/tests controller/tests experiments/tests -q
 
 make cluster                                    # klaster kind + rejestr localhost:5001 + metrics-server
 make ftp-image ftp                              # serwer FTP z migawkami (obraz przypięty po digeście)
@@ -71,5 +71,8 @@ make controller-image                          # obraz failover-controllera → 
 make train                                      # A uczy się w klastrze i publikuje migawkę na FTP (strategia zero)
 make deploy-warm                                # A z migawką, pusty B, failover-controller (też: zero, cold, hot)
 make status                                     # pody, kto jest w Service, zdarzenia controllera
+make verify                                     # cały zbiór testowy przez A i B: identyczne decyzje?
+make experiment STRATEGY=warm FAULT=F1 N=10     # seria awarii → results/raw/
+make stages                                     # przestój i jego etapy, mediany dla strategii
 curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' -d @experiments/record_benign.json
 ```

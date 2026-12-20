@@ -6,6 +6,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)
 
 .PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke controller-image \
         train deploy-zero deploy-cold deploy-warm deploy-hot undeploy status load-b \
+        experiment stages verify \
         _check-images _check-controller-image _check-snapshot
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
@@ -152,3 +153,27 @@ load-b:
 	r = u.urlopen(u.Request('http://localhost:8000/admin/load-model', \
 	data=json.dumps({'uri': '$(URI)' or None}).encode(), headers={'Content-Type': 'application/json'}), timeout=120); \
 	print(json.dumps(json.load(r), indent=1))"
+
+# ---------------------------------------------------------------- experiments
+# One series: N repetitions, each with a full reset (make deploy-<strategy>), prober + watcher,
+# the fault, logs -> results/raw/<FAULT>_<STRATEGY>_rNN.{csv,jsonl,log,meta.json}.
+STRATEGY ?= warm
+FAULT    ?= F1
+N        ?= 10
+experiment:         ## make experiment STRATEGY=warm FAULT=F1 N=10
+	python3 experiments/run_experiment.py --strategy $(STRATEGY) --fault $(FAULT) --n $(N)
+
+stages:             ## downtime + stages per run and medians per strategy (FAULT=F1)
+	python3 analysis/stages.py --fault $(FAULT)
+
+# A trains in the cluster and serves; B gets the model only from FTP; the whole test set
+# goes through both -> results/raw/EQ_rNN.json. Expected: 0 different decisions.
+verify: _check-images undeploy
+	kubectl apply -k deploy/overlays/equivalence
+	$(WAIT_A)
+	kubectl wait --for=jsonpath='{.status.containerStatuses[0].started}'=true pod -l app=ad,role=b --timeout=120s
+	@# A is Ready a few ms BEFORE it publishes: B must not fetch the previous LATEST.
+	@for i in $$(seq 30); do kubectl logs -l app=ad,role=a --tail=-1 | grep -q '"publish_done"' && break; sleep 1; done
+	@$(MAKE) --no-print-directory load-b
+	kubectl wait --for=condition=Ready pod -l app=ad,role=b --timeout=60s
+	python3 experiments/verify_equivalence.py

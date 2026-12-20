@@ -1,0 +1,448 @@
+"""One series of a fault experiment: reset -> prober + watcher -> fault -> logs -> results/raw.
+
+One repetition:
+  1. reset: `make deploy-<strategy>` (fresh pods, controller re-armed, B empty again in warm),
+  2. checks that THIS strategy runs (label ad-strategy) and waits until it is stable for
+     --settle s (warm: B started but not Ready, controller has seen a healthy A),
+  3. starts the watcher and the prober, injects the fault at --inject-at s,
+  4. after --duration s collects the JSON events of every pod and of the controller,
+  5. writes results/raw/<FAULT>_<STRATEGY>_rNN.{csv,jsonl,log,meta.json}.
+Existing files are never overwritten: numbering continues after the last repetition.
+
+    csv        prober: t_wall, t_mono, ok, status_code, latency_ms, pod, error
+    jsonl      every timed event on one clock (t_mono), sorted: fault_injected (runner),
+               pod/endpoint changes (watcher), service and controller events (pods)
+    log        reset output, raw logs of every pod, Kubernetes events (for diagnosis)
+    meta.json  parameters, images by digest, snapshot version, pods before/after, tools,
+               and a quick summary (downtime from the prober CSV)
+
+Faults: F1 = delete pod A (kubectl delete pod --wait=false). More come in M7.
+
+    python3 experiments/run_experiment.py --strategy warm --fault F1 --n 10
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import re
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / "results" / "raw"
+sys.path.insert(0, str(ROOT))
+from analysis.metrics import compute
+
+STRATEGIES = ("zero", "cold", "warm", "hot")
+PODS = "app in (ad,failover-controller)"
+
+
+# ---------------------------------------------------------------------- kubectl helpers
+def kubectl(*args: str, check: bool = True) -> str:
+    r = subprocess.run(["kubectl", *args], check=False, capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"kubectl {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def pods() -> list[dict]:
+    return json.loads(kubectl("get", "pods", "-l", PODS, "-o", "json"))["items"]
+
+
+def role(p: dict) -> str:
+    labels = p["metadata"].get("labels", {})
+    return labels.get("role") or labels.get("app", "?")
+
+
+def ready(p: dict) -> bool:
+    conds = p.get("status", {}).get("conditions", [])
+    return any(c["type"] == "Ready" and c["status"] == "True" for c in conds)
+
+
+def started(p: dict) -> bool:
+    cs = p.get("status", {}).get("containerStatuses") or []
+    return bool(cs) and all(c.get("started") for c in cs)
+
+
+def alive(ps: list[dict]) -> list[dict]:
+    return [p for p in ps if "deletionTimestamp" not in p["metadata"]]
+
+
+def brief(p: dict) -> dict:
+    return {
+        "name": p["metadata"]["name"],
+        "role": role(p),
+        "node": p["spec"].get("nodeName"),
+        "ready": ready(p),
+        "restarts": sum(
+            c.get("restartCount", 0)
+            for c in p.get("status", {}).get("containerStatuses") or []
+        ),
+    }
+
+
+# ---------------------------------------------------------------------- state checks
+def deployed_strategy() -> str | None:
+    out = kubectl(
+        "get",
+        "deploy",
+        "ad-a",
+        "-o",
+        "jsonpath={.metadata.labels.ad-strategy}",
+        check=False,
+    )
+    return out.strip() or None
+
+
+def stable(strategy: str, ps: list[dict]) -> tuple[bool, str]:
+    """Is the cluster in the starting state of this strategy?"""
+    if any("deletionTimestamp" in p["metadata"] for p in ps):
+        return False, "a pod is terminating"
+    a = [p for p in ps if role(p) == "a"]
+    b = [p for p in ps if role(p) == "b"]
+    c = [p for p in ps if role(p) == "failover-controller"]
+    if len(a) != 1 or not ready(a[0]):
+        return False, "A not exactly one Ready pod"
+    if strategy in ("zero", "cold"):
+        return (not b and not c), "unexpected B or controller"
+    if len(b) != 1:
+        return False, "B not exactly one pod"
+    if strategy == "hot":
+        return ready(b[0]), "B not Ready"
+    # warm: B alive and EMPTY, controller running and armed (it has seen a healthy A)
+    if not started(b[0]) or ready(b[0]):
+        return False, "B not started, or already loaded"
+    if len(c) != 1 or not ready(c[0]):
+        return False, "controller not Ready"
+    logs = kubectl("logs", c[0]["metadata"]["name"], check=False)
+    return '"a_healthy"' in logs, "controller not armed yet"
+
+
+def wait_stable(strategy: str, settle: float, timeout: float = 300) -> list[dict]:
+    deadline = time.monotonic() + timeout
+    since, why = None, ""
+    while time.monotonic() < deadline:
+        ps = pods()
+        ok, why = stable(strategy, ps)
+        if ok:
+            since = since or time.monotonic()
+            if time.monotonic() - since >= settle:
+                return ps
+        else:
+            since = None
+        time.sleep(0.5)
+    raise TimeoutError(f"{strategy}: not stable within {timeout} s ({why})")
+
+
+# ---------------------------------------------------------------------- faults
+def inject_f1(victim: dict) -> dict:
+    """F1: delete pod A. --wait=false: return at once, like a real sudden loss."""
+    kubectl("delete", "pod", victim["metadata"]["name"], "--wait=false")
+    return {"method": "kubectl delete pod --wait=false"}
+
+
+FAULTS = {"F1": inject_f1}
+
+
+# ---------------------------------------------------------------------- logs and events
+def pod_logs(p: dict) -> tuple[str, str]:
+    """(current logs, previous container logs if it restarted)."""
+    name = p["metadata"]["name"]
+    cur = kubectl("logs", name, "--all-containers", check=False)
+    prev = ""
+    if brief(p)["restarts"]:
+        prev = kubectl("logs", name, "--all-containers", "--previous", check=False)
+    return cur, prev
+
+
+def json_events(text: str) -> list[dict]:
+    out = []
+    for line in text.splitlines():
+        if line.startswith("{"):
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if "t_mono" in rec and "event" in rec:
+                rec.setdefault("source", "pod")
+                out.append(rec)
+    return out
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+
+
+# ---------------------------------------------------------------------- metadata
+def sh(cmd: list[str]) -> str:
+    try:
+        return subprocess.run(
+            cmd, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def tool_versions() -> dict:
+    return {
+        "kubectl": json.loads(sh(["kubectl", "version", "-o", "json"]) or "{}"),
+        "kind": sh(["kind", "version"]),
+        "docker": sh(["docker", "version", "--format", "{{.Server.Version}}"]),
+        "python": platform.python_version(),
+    }
+
+
+def deployments() -> dict:
+    """Image (digest) and env of every deployment in the experiment: parameters as run."""
+    items = json.loads(
+        kubectl("get", "deploy", "-l", PODS, "-o", "json", check=False)
+        or '{"items": []}'
+    )["items"]
+    out = {}
+    for d in items:
+        spec = d["spec"]["template"]["spec"]
+        c = spec["containers"][0]
+        out[d["metadata"]["name"]] = {
+            "image": c["image"],
+            "env": {
+                e["name"]: e.get("value", "<from secret>") for e in c.get("env", [])
+            },
+            "resources": c.get("resources", {}),
+            "probes": {
+                k: c[k]
+                for k in ("startupProbe", "readinessProbe", "livenessProbe")
+                if k in c
+            },
+            "rollout": d["spec"].get("strategy"),
+        }
+    return out
+
+
+def git_info() -> dict:
+    return {
+        "commit": sh(["git", "-C", str(ROOT), "rev-parse", "HEAD"]),
+        "dirty": bool(sh(["git", "-C", str(ROOT), "status", "--porcelain"])),
+    }
+
+
+def next_rep(fault: str, strategy: str) -> int:
+    pat = re.compile(rf"^{fault}_{strategy}_r(\d+)\.")
+    nums = [int(m.group(1)) for f in RAW.iterdir() if (m := pat.match(f.name))]
+    return max(nums, default=0) + 1
+
+
+# ---------------------------------------------------------------------- one repetition
+def run_once(args: argparse.Namespace, rep: int) -> Path:
+    base = f"{args.fault}_{args.strategy}_r{rep:02d}"
+    paths = {k: RAW / f"{base}.{k}" for k in ("csv", "jsonl", "log", "meta.json")}
+    if any(p.exists() for p in paths.values()):
+        raise FileExistsError(f"{base}.* exists - results/raw is never overwritten")
+
+    log_parts: list[str] = []
+    if not args.no_reset:
+        t0 = time.monotonic()
+        r = subprocess.run(
+            ["make", "--no-print-directory", f"deploy-{args.strategy}"],
+            check=False,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        log_parts.append(
+            f"### reset: make deploy-{args.strategy} ({time.monotonic() - t0:.1f} s)\n"
+            + r.stdout
+            + r.stderr
+        )
+        if r.returncode != 0:
+            raise RuntimeError(f"reset failed:\n{r.stdout}{r.stderr}")
+    if (s := deployed_strategy()) != args.strategy:
+        raise RuntimeError(f"deployed strategy is {s!r}, not {args.strategy!r}")
+
+    before = wait_stable(args.strategy, args.settle)
+    victim = next(p for p in alive(before) if role(p) == "a")
+    latest = kubectl(
+        "exec",
+        "deploy/model-store",
+        "--",
+        "cat",
+        "/srv/ftp/snapshots/LATEST",
+        check=False,
+    ).strip()
+    deploys = deployments()
+    logs_before = {p["metadata"]["name"]: pod_logs(p)[0] for p in before}
+
+    tmp = Path(tempfile.mkdtemp(prefix="ad-exp-"))
+    watch_file = tmp / "watcher.jsonl"
+    watcher = subprocess.Popen(
+        [
+            sys.executable,
+            str(ROOT / "experiments" / "watcher.py"),
+            "--out",
+            str(watch_file),
+        ]
+    )
+    prober = None
+    try:
+        time.sleep(1.0)  # watcher: initial list of pods and endpoints before the run
+        prober = subprocess.Popen(
+            [
+                sys.executable,
+                str(ROOT / "experiments" / "prober.py"),
+                "--url",
+                args.url,
+                "--interval",
+                str(args.interval),
+                "--timeout",
+                str(args.timeout),
+                "--duration",
+                str(args.duration),
+                "--out",
+                str(paths["csv"]),
+            ]
+        )
+        t_start = time.monotonic()
+        time.sleep(max(0.0, t_start + args.inject_at - time.monotonic()))
+        inj = {"t_wall": time.time(), "t_mono": time.monotonic()}
+        inj.update(FAULTS[args.fault](victim))
+        inj["call_ms"] = round((time.monotonic() - inj["t_mono"]) * 1000, 3)
+        prober.wait()
+    finally:
+        if prober and prober.poll() is None:
+            prober.terminate()
+        watcher.send_signal(signal.SIGTERM)
+        watcher.wait(timeout=10)
+
+    after = pods()
+    events = [
+        {
+            "t_wall": round(inj["t_wall"], 6),
+            "t_mono": round(inj["t_mono"], 6),
+            "event": "fault_injected",
+            "source": "runner",
+            "fault": args.fault,
+            "pod": victim["metadata"]["name"],
+            "role": "a",
+            "node": victim["spec"].get("nodeName"),
+            "method": inj["method"],
+        }
+    ]
+    events += read_jsonl(watch_file)
+    shutil.rmtree(tmp, ignore_errors=True)
+    texts = list(logs_before.values())  # the deleted A exists only here
+    for name, text in logs_before.items():
+        log_parts.append(f"### logs before fault: {name}\n{text}")
+    for p in after:
+        cur, prev = pod_logs(p)
+        name = p["metadata"]["name"]
+        log_parts.append(f"### logs after run: {name}\n{cur}")
+        if prev:
+            log_parts.append(f"### previous container: {name}\n{prev}")
+        texts += [prev, cur]
+    seen = set()
+    for text in texts:
+        for e in json_events(text):
+            key = (e.get("pod"), e["t_mono"], e["event"])
+            if key not in seen:
+                seen.add(key)
+                events.append(e)
+    events.sort(key=lambda e: e["t_mono"])
+    paths["jsonl"].write_text("".join(json.dumps(e) + "\n" for e in events))
+    log_parts.append(
+        "### kubectl get events\n"
+        + kubectl("get", "events", "--sort-by=.lastTimestamp", check=False)
+    )
+    paths["log"].write_text("\n".join(log_parts))
+
+    m = compute(paths["csv"])
+    meta = {
+        "fault": args.fault,
+        "strategy": args.strategy,
+        "rep": rep,
+        "injection": {
+            **inj,
+            "offset_s": inj["t_mono"] - t_start,
+            "pod": victim["metadata"]["name"],
+            "node": victim["spec"].get("nodeName"),
+        },
+        "prober": {
+            "url": args.url,
+            "interval_s": args.interval,
+            "timeout_s": args.timeout,
+            "duration_s": args.duration,
+            "body": "experiments/record_benign.json",
+        },
+        "settle_s": args.settle,
+        "reset": not args.no_reset,
+        "snapshot_latest_before": latest,
+        "deployments": deploys,
+        "pods_before": [brief(p) for p in before],
+        "pods_after": [brief(p) for p in after],
+        "summary": {
+            "requests": m.requests,
+            "failed": m.failed,
+            "outages": m.outages,
+            "downtime_s": round(m.downtime_s, 3),
+            "recovered": m.recovered,
+            "pods_answering": m.pods,
+            "events": len(events),
+        },
+        "git": git_info(),
+        "tools": tool_versions(),
+    }
+    paths["meta.json"].write_text(json.dumps(meta, indent=2) + "\n")
+    return paths["csv"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument("--strategy", required=True, choices=STRATEGIES)
+    p.add_argument("--fault", default="F1", choices=sorted(FAULTS))
+    p.add_argument("--n", type=int, default=10, help="number of repetitions")
+    p.add_argument("--duration", type=float, default=60.0, help="prober time [s]")
+    p.add_argument("--inject-at", type=float, default=10.0, help="fault after [s]")
+    p.add_argument("--settle", type=float, default=5.0, help="stable state before [s]")
+    p.add_argument("--url", default="http://localhost:8080/predict")
+    p.add_argument("--interval", type=float, default=0.1)
+    p.add_argument("--timeout", type=float, default=0.5)
+    p.add_argument(
+        "--no-reset", action="store_true", help="do not redeploy before a repetition"
+    )
+    args = p.parse_args(argv)
+
+    RAW.mkdir(parents=True, exist_ok=True)
+    first = next_rep(args.fault, args.strategy)
+    done = []
+    for rep in range(first, first + args.n):
+        t0 = time.monotonic()
+        csv_path = run_once(args, rep)
+        m = compute(csv_path)
+        done.append(m)
+        print(
+            f"[{rep - first + 1}/{args.n}] {csv_path.name}: downtime {m.downtime_s:.2f} s"
+            f"{'' if m.recovered else '*'}, failed {m.failed}/{m.requests}"
+            f" ({time.monotonic() - t0:.0f} s)",
+            flush=True,
+        )
+    d = [m.downtime_s for m in done]
+    if d:
+        print(
+            f"{args.fault} {args.strategy}: n={len(d)} median={statistics.median(d):.2f} s"
+            f" min={min(d):.2f} max={max(d):.2f}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,9 @@
+# Equivalence check (make verify), not a recovery strategy: A TRAINS the model in the cluster
+# and serves it, B is empty and gets the same model only as a snapshot from the FTP store
+# (make load-b). experiments/verify_equivalence.py then compares A and B on the whole test set.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+labels:
+  - pairs: {ad-strategy: equivalence}
