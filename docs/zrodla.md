@@ -134,13 +134,6 @@ Te same wpisy co w bibliografii raportu (`report/bib/literatura.bib`).
   year    = {2016}
 }
 
-@book{Humble2010,
-  author    = {Humble, Jez and Farley, David},
-  title     = {Continuous Delivery: Reliable Software Releases through Build, Test, and Deployment Automation},
-  publisher = {Addison-Wesley},
-  year      = {2010}
-}
-
 % --- Model i dane -------------------------------------------------------------
 
 @inproceedings{Sakurada2014,
