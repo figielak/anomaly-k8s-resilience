@@ -94,6 +94,15 @@ def pod_state(pod: dict) -> dict:
     }
 
 
+def last_termination(pod: dict) -> dict:
+    """Why the previous container instance ended (e.g. OOMKilled, exit code 137)."""
+    for c in pod.get("status", {}).get("containerStatuses") or []:
+        term = (c.get("lastState") or {}).get("terminated")
+        if term:
+            return {"reason": term.get("reason"), "exit_code": term.get("exitCode")}
+    return {}
+
+
 def watch_pods(out: Out) -> None:
     seen: dict[str, dict] = {}
     for ev in stream(["pods", "-l", POD_SELECTOR]):
@@ -123,7 +132,12 @@ def watch_pods(out: Out) -> None:
         if new["started"] and not old["started"]:
             out.event("container_started", **base, node=new["node"])
         if new["restarts"] > old["restarts"]:
-            out.event("container_restarted", **base, restarts=new["restarts"])
+            out.event(
+                "container_restarted",
+                **base,
+                restarts=new["restarts"],
+                **last_termination(pod),
+            )
         if new["ready"] != old["ready"]:
             out.event("pod_ready" if new["ready"] else "pod_not_ready", **base)
         if new["deleting"] and not old["deleting"]:

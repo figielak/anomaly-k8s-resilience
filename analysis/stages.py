@@ -12,15 +12,28 @@ same CLOCK_MONOTONIC as the prober and the pods):
     detected        failover-controller decided A is gone (warm)
     b_ready         container B has a verified model (service event model_ready, warm)
     a_scheduled     the new A got a node            \
-    a_started       its process answers (startup)    > the replacement of A (all strategies)
-    a_model_ready   its model is verified           /
+    a_started       its process answers (startup)    > the replacement of A (all strategies;
+    a_model_ready   its model is verified           /  after F3/F4 the restarted container)
     a_load_ms       how long loading the snapshot took in the new A (cold/warm/hot)
     a_train_s       data + training in the new A (zero)
+
+Columns of the other faults (M7):
+
+    victim_not_ready  the injured A stopped being Ready (readiness probe or node controller)
+    victim_restart    its container was restarted by the kubelet (liveness, OOM)
+    restart_reason    why the previous container ended (OOMKilled, Error, exit code)
+    rejected          snapshots refused after the fault, "reason:version" (sha, version, canary)
+    loaded_version    the version that the first model_ready after the fault reports
+    load_failures     failed POST /admin/load-model of the failover-controller (retries)
+    start_retries     failed start-up loads of a pod with LOAD_ON_START=1 (F-FTP in cold)
+    bad_alarm         first bad_input_alarm of the service (F5)
+    sim_422           F5: share of the simulator's bad requests answered with 422
 
 Rows: results/processed/<FAULT>_stages.csv; printed: per-run table and medians.
 
     python3 analysis/stages.py              # F1
     python3 analysis/stages.py --fault F1 --strategies warm hot
+    python3 analysis/stages.py --fault F3
 """
 
 from __future__ import annotations
@@ -31,6 +44,7 @@ import json
 import re
 import statistics
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,7 +67,17 @@ COLS = (
     "a_model_ready",
     "a_load_ms",
     "a_train_s",
+    "victim_not_ready",
+    "victim_restart",
+    "restart_reason",
+    "rejected",
+    "loaded_version",
+    "load_failures",
+    "start_retries",
+    "bad_alarm",
+    "sim_422",
 )
+TEXT = {"restart_reason", "rejected", "loaded_version"}
 
 
 def first(events: list[dict], t0: float, pred) -> float | None:
@@ -78,7 +102,12 @@ def analyse(csv_path: Path) -> dict:
     t_ok = next((t for t, ok in probe if t > t_fail and ok), None) if t_fail else None
 
     def new_a(e: dict) -> bool:
-        return e.get("role") == "a" and e.get("pod") != victim
+        # the replacement pod (F1, F6, ...) or the restarted victim container (F3, F4);
+        # only events after the fault count (first/after filter on t0)
+        return e.get("role") == "a"
+
+    def victim_ev(name: str):
+        return lambda e: e["event"] == name and e.get("pod") == victim
 
     row = {
         "file": csv_path.name,
@@ -127,6 +156,37 @@ def analyse(csv_path: Path) -> dict:
             None,
         )
 
+    late = [e for e in events if e["t_mono"] >= t0]
+    restart = next(
+        (e for e in late if e["event"] == "container_restarted" and e["pod"] == victim),
+        None,
+    )
+    row["victim_not_ready"] = first(events, t0, victim_ev("pod_not_ready"))
+    row["victim_restart"] = first(events, t0, victim_ev("container_restarted"))
+    row["restart_reason"] = (
+        f"{restart.get('reason')}:{restart.get('exit_code')}" if restart else None
+    )
+    rej = [
+        f"{e.get('reason')}:{e.get('version')}"
+        for e in late
+        if e["event"] == "snapshot_rejected"
+    ]
+    row["rejected"] = " ".join(rej) or None
+    loaded = next((e for e in late if e["event"] == "model_ready"), None)
+    row["loaded_version"] = loaded.get("version") if loaded else None
+    fails = sum(e["event"] == "failover_load_failed" for e in late)
+    row["load_failures"] = fails if row["detected"] is not None else None
+    retries = sum(e["event"] == "start_retry" for e in late)
+    row["start_retries"] = retries or None
+    row["bad_alarm"] = first(events, t0, lambda e: e["event"] == "bad_input_alarm")
+    sim = base.with_suffix(".sim.csv")
+    row["sim_422"] = None
+    if sim.exists():
+        with sim.open(newline="") as f:
+            codes = [r["status_code"] for r in csv.DictReader(f)]
+        if codes:
+            row["sim_422"] = round(codes.count("422") / len(codes), 3)
+
     ready, done = after("model_ready"), after("train_done")
     row["a_train_s"] = done.get("seconds_total") if done else None
     # after training model_ready only re-reads the local files: not a snapshot load
@@ -167,22 +227,28 @@ def main(argv: list[str] | None = None) -> int:
         w.writeheader()
         w.writerows(rows)
 
-    head = f"{'file':<20}" + "".join(f"{c:>15}" for c in COLS)
+    cols = [c for c in COLS if any(r[c] is not None for r in rows)]
+    head = f"{'file':<24}" + "".join(f"{c:>17}" for c in cols)
     print(head)
     for r in rows:
-        print(f"{r['file']:<20}" + "".join(f"{fmt(r[c]):>15}" for c in COLS))
+        print(f"{r['file']:<24}" + "".join(f"{fmt(r[c]):>17}" for c in cols))
 
-    print(f"\nmedians [s, a_load_ms in ms] - {args.fault}")
-    print(f"{'strategy':<10}{'n':>4}" + "".join(f"{c:>15}" for c in COLS))
+    print(f"\nmedians [s, a_load_ms in ms; text: most common] - {args.fault}")
+    print(f"{'strategy':<10}{'n':>4}" + "".join(f"{c:>17}" for c in cols))
     for s in [s for s in ORDER if s in args.strategies]:
         rs = [r for r in rows if r["strategy"] == s]
         if not rs:
             continue
         med = []
-        for c in COLS:
+        for c in cols:
             vals = [r[c] for r in rs if r[c] is not None]
-            med.append(round(statistics.median(vals), 3) if vals else None)
-        print(f"{s:<10}{len(rs):>4}" + "".join(f"{fmt(v):>15}" for v in med))
+            if not vals:
+                med.append(None)
+            elif c in TEXT:
+                med.append(Counter(vals).most_common(1)[0][0])
+            else:
+                med.append(round(statistics.median(vals), 3))
+        print(f"{s:<10}{len(rs):>4}" + "".join(f"{fmt(v):>17}" for v in med))
     print(f"\n-> {out.relative_to(ROOT)}")
     return 0
 
