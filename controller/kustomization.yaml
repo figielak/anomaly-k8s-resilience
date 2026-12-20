@@ -7,4 +7,4 @@ resources:
 # Image pinned by digest; `make controller-image` builds, pushes and rewrites this line.
 images:
   - name: localhost:5001/failover-controller
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 # set by make controller-image
+    digest: sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e # set by make controller-image (63689b1)
