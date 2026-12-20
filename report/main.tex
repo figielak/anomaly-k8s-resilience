@@ -1,0 +1,65 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Raport projektu PSiSK [FS0-DI>PSiSK], szablon WEiI PRz (weiiszablon.sty bez zmian)
+%%% Kompilacja z katalogu głównego repozytorium: make report
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[12pt,twoside,openright]{article}
+
+\usepackage{weiiszablon}
+\usepackage{booktabs}
+\usepackage{multirow}
+
+% rysunki: własne schematy i wykresy z analysis/ (results/plots)
+\graphicspath{{figures/}{../results/plots/}}
+
+% rodzaj pracy 5 = projekt (szablon zna tylko 1-4; definicja w tym samym schemacie co w stylu)
+\expandafter\def\csname rodzajTitleNo:5\endcsname{PROJEKT}
+\expandafter\def\csname rodzajEndNo:5\endcsname{projektu}
+\expandafter\def\csname kindOfNo:5\endcsname{Project}
+\newcommand{\rodzajPracyNo}{5}
+
+% znacznik miejsc do uzupełnienia; przed oddaniem: grep -n dopisac chapters/*.tex
+\newcommand{\dopisac}[1]{\textcolor{red}{[DO NAPISANIA: #1]}}
+
+\author{Imię Nazwisko, Imię Nazwisko}
+\studentID{XX-??????, XX-??????}
+
+\title{Analiza i opracowanie mechanizmów automatyzacji wdrażania, skalowania i~odtwarzania usług detekcji anomalii w~sieciach komputerowych}
+\titleEN{Analysis and development of mechanisms for automated deployment, scaling and recovery of anomaly detection services in computer networks}
+
+\supervisor{dr inż. Marek Bolanowski}
+\supervisorEN{Marek Bolanowski, PhD, Eng.}
+
+\abstract{\dopisac{streszczenie po polsku, do 10 wierszy: problem, metoda (Kubernetes, migawka modelu PyTorch przez FTP, strategie zero/cold/warm/hot, watchdogi), najważniejsze liczby, wniosek}}
+\abstractEN{\dopisac{abstract in English}}
+
+\keywords{Kubernetes, detekcja anomalii, autoenkoder, odtwarzanie usług, migawka modelu}
+\keywordsEN{Kubernetes, anomaly detection, autoencoder, service recovery, model snapshot}
+
+\begin{document}
+
+\maketitle
+\cleardoublepage
+
+\tableofcontents
+\cleardoublepage
+
+\input{chapters/00-skroty}
+\input{chapters/01-wstep}
+\input{chapters/02-stan-wiedzy}
+\input{chapters/03-architektura}
+\input{chapters/04-metodyka}
+\input{chapters/05-wyniki}
+\input{chapters/06-podsumowanie}
+\input{chapters/07-zalaczniki}
+
+\cleardoublepage  % literatura od strony nieparzystej; wpis w spisie treści na właściwej stronie
+\addcontentsline{toc}{section}{Literatura}
+\bibliographystyle{unsrt}  % kolejność pozycji zgodna z kolejnością cytowania
+\renewcommand{\refname}{Literatura}
+\bibliography{bib/literatura}
+
+\clearpage
+\makesummary
+
+\end{document}

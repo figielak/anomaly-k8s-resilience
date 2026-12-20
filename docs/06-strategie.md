@@ -81,8 +81,9 @@ do ruchu.
 ## Pierwszy pomiar
 
 Usunięcie poda A (`kubectl delete pod`) przy działającym proberze (żądanie co 100 ms, timeout 500 ms), po jednej próbie
-na strategię. Przestój to najdłuższy ciąg nieudanych żądań (`analysis/metrics.py`). Serie z wieloma powtórzeniami
-są w kolejnym etapie, więc liczby są orientacyjne.
+na strategię, wykonane ręcznie. Przestój to najdłuższy ciąg nieudanych żądań (`analysis/metrics.py`). Liczby są
+orientacyjne; serie z wieloma powtórzeniami i ich mediany są w [07-pomiary.md](07-pomiary.md), a inne awarie
+w [08-awarie.md](08-awarie.md).
 
 | Strategia | Przestój | Nieudane żądania |
 |---|---|---|
@@ -106,7 +107,9 @@ Rozkład przestoju w strategii warm (zdarzenia z controllera i kontenera B):
 | Kubernetes zauważa gotowość B przy kolejnej sondzie readiness (co 1 s) | ok. 0,85 s |
 
 Samo przeniesienie modelu trwa ok. 0,27 s. Większość przestoju w warm to czekanie na sondę readiness. Kubernetes nie
-pozwala ustawić jej częściej niż co 1 s, więc to jest dolna granica tej strategii przy obecnej budowie.
+pozwala ustawić jej częściej niż co 1 s, więc to jest dolna granica tej strategii przy obecnej budowie. Serie pomiarów
+pokazały jeszcze jeden składnik: kube-proxy przepisuje reguły ruchu najwyżej raz na sekundę, co czasem wydłuża
+przestój do ok. 2,2 s ([07-pomiary.md](07-pomiary.md)).
 
 ## Uruchomienie
 

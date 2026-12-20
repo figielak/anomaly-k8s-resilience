@@ -1,0 +1,29 @@
+\section{Stan wiedzy}
+\label{sec:stan-wiedzy}
+
+% Do 20% objętości raportu. Każdy akapit oparty na literaturze kończy się odnośnikiem \cite{...}.
+
+\subsection{Detekcja anomalii w ruchu sieciowym}
+\dopisac{detekcja anomalii a sygnatury; autoenkoder i błąd rekonstrukcji \cite{Sakurada2014}; przykład systemu
+sieciowego \cite{Mirsky2018}; ograniczenia uczenia maszynowego w detekcji włamań \cite{Sommer2010}; zbiór
+CIC-IoT2023 \cite{Neto2023,CICIoT2023} i jego krytyka (niezrównoważenie, cecha Number) -- materiał:
+docs/02-zbior-danych.md}
+
+\subsection{Orkiestracja kontenerów w Kubernetes}
+\dopisac{od Borg do Kubernetes \cite{Verma2015,Burns2016}; Deployment i ReplicaSet \cite{K8sDeployment}; cykl
+życia poda i sondy startup/readiness/liveness \cite{K8sPodLifecycle,K8sProbes}; limity pamięci i OOM killer
+\cite{K8sResources}; awaria węzła, taints i eviction \cite{K8sTaints}; Service, EndpointSlice i kube-proxy
+\cite{K8sEndpointSlices,K8sVirtualIPs}}
+
+\subsection{Przenoszenie stanu usług}
+\dopisac{zrzut procesu CRIU i checkpoint kontenera w Kubernetes \cite{CRIU,K8sCheckpoint} -- dlaczego nie
+wdrożono (rozmiar, zgodność jądra, stan alfa); serializacja modelu PyTorch, state\_dict i weights\_only
+\cite{PyTorchSerialization,PyTorchLoad}; obraz bez wag, digest \cite{OCIImageSpec}}
+
+\subsection{Strategie wysokiej dostępności i testowanie odporności}
+\dopisac{zimna, ciepła i gorąca rezerwa; koszt gotowości a czas odtworzenia \cite{Beyer2016}; wstrzykiwanie
+awarii i chaos engineering \cite{Basiri2016}; ciągłe dostarczanie \cite{Humble2010}}
+
+\subsection{Podsumowanie stanu wiedzy}
+\dopisac{luka: mechanizmy Kubernetes odtwarzają kontener, nie stan modelu; brak pomiarów etapów przeniesienia
+modelu dla usług detekcji anomalii -- stąd cel pracy}

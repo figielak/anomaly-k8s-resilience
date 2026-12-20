@@ -1,0 +1,27 @@
+\section{Wyniki}
+\label{sec:wyniki}
+
+% Liczby wyłącznie z results/processed (make stages) i results/raw; wykresy z analysis/ do results/plots.
+
+\subsection{Rozmiary i koszt zasobów}
+\dopisac{migawka per plik, obraz środowiska, dane; RAM A, pustego B, B z modelem; RSS jako szacunek rozmiaru
+zrzutu CRIU -- wykres w skali logarytmicznej}
+
+\subsection{Równoważność modelu po przeniesieniu}
+\dopisac{431 629 rekordów, 0 różnych decyzji, wyniki identyczne co do bitu (EQ\_r01, EQ\_r02)}
+
+\subsection{Odtworzenie po usunięciu kontenera}
+\dopisac{F1 dla S0--S3: tabela median, wykres Gantta etapów, dostępność w czasie; odpowiedzi na RQ1 i RQ2}
+
+\subsection{Awarie zasobów, procesu i węzła}
+\dopisac{F3, F4, F6 dla cold, warm, hot: tabela i wykres pudełkowy przestoju; który watchdog wykrył awarię}
+
+\subsection{Awarie migawki i magazynu}
+\dopisac{F-SHA, F-VER, F-FTP: odrzucenie, powrót do poprzedniej wersji, ponawianie; uszkodzony model nie obsłużył
+ruchu}
+
+\subsection{Błędne dane wejściowe}
+\dopisac{F5: 422 i alarm bez restartu i bez przełączenia; dlaczego przeniesienie nie pomaga}
+
+\subsection{Koszt gotowości a czas przestoju}
+\dopisac{zestawienie S0--S3: zasoby utrzymywane w gotowości vs mediana przestoju; odpowiedź na RQ3}

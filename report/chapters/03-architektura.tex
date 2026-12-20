@@ -1,0 +1,28 @@
+\section{Architektura i przepływ przeniesienia modelu}
+\label{sec:architektura}
+
+\subsection{Stanowisko badawcze}
+\dopisac{klaster kind: węzeł sterujący i dwa robocze, rejestr lokalny, NodePort 30080 \cite{kind}; dane jako
+wolumen /data; schemat ogólny (rysunek) -- materiał: docs/01-srodowisko.md}
+
+\subsection{Usługa detekcji anomalii}
+\dopisac{autoenkoder 39 cech, uczenie na ruchu normalnym 80\%, próg p99; endpointy /predict, /healthz, /readyz,
+/admin/load-model; walidacja wejścia; obraz środowiska bez wag \cite{FastAPI} -- materiał: docs/03-model.md,
+docs/04-usluga.md}
+
+\subsection{Migawka modelu i magazyn FTP}
+\dopisac{zawartość migawki (tabela plików i rozmiarów); publikacja bez stanów pośrednich (katalog tymczasowy,
+zmiana nazwy, LATEST); wczytywanie: SHA-256, wersja, wagi, canary, dopiero potem gotowość; powrót do poprzedniej
+wersji \cite{RFC959,pyftpdlib,PyTorchLoad} -- materiał: docs/03-model.md, docs/05-magazyn-migawek.md}
+
+\subsection{Strategie odtwarzania}
+\dopisac{zero, cold, warm, hot -- tabela konfiguracji i kosztu gotowości; overlaye Kustomize \cite{Kustomize};
+reguła: ruchem steruje wyłącznie readiness -- materiał: docs/06-strategie.md}
+
+\subsection{Kontroler przełączenia}
+\dopisac{failover-controller: obserwacja podów i węzłów \cite{K8sPythonClient}, warunki wyzwolenia, wywołanie
+/admin/load-model na B, uprawnienia tylko do odczytu; diagram sekwencji przeniesienia (rysunek)}
+
+\subsection{Watchdogi}
+\dopisac{trzy warstwy: Kubernetes, aplikacja i kontroler, zewnętrzna; tabela awaria -- watchdog -- reakcja
+(tab:awarie) -- materiał: docs/08-awarie.md}

@@ -34,7 +34,7 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | `results/` | surowe pomiary, dane przetworzone, wykresy |
 | `analysis/` | liczenie metryk i generowanie wykresów |
 | `report/` | raport w LaTeX |
-| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, strategie, źródła |
+| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, strategie, pomiary, awarie, źródła |
 
 ## Stan projektu
 
@@ -50,11 +50,21 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | Strategie zero/cold/warm/hot, failover-controller | wdrażane jednym poleceniem |
 | Usunięcie poda A, mediany (n = 5/10/11/10) | zero 13,7 s, cold 4,75 s, warm 1,0 s, hot 0 s |
 | Równoważność A i B na 431 629 rekordach | 0 różnych decyzji, wyniki identyczne co do bitu |
-| Pozostałe awarie, wykresy, raport | kolejne etapy |
+| Brak pamięci (F3), mediany cold/warm/hot | 4,0 s, 2,8 s, 0,25 s; zawsze `OOMKilled` |
+| Zawieszenie procesu (F4), mediany cold/warm/hot | 21,1 s, 4,0 s, 0,6 s; restart przez sondę liveness |
+| Uszkodzona migawka (F-SHA) | zawsze odrzucona przez SHA-256, wczytana poprzednia wersja |
+| Błędne dane (F5) | 422 i alarm, bez restartu i bez przełączenia, 0 nieudanych poprawnych żądań |
+| Niezgodna wersja (F-VER) | zawsze odrzucona przez porównanie wersji, wczytana poprzednia |
+| Niedostępny magazyn FTP (F-FTP), warm | 34,3 s: B ponawia pobieranie, wraca po powrocie FTP |
+| Awaria węzła (F6), warm | 45,6 s, z czego ~44 s to wykrycie awarii węzła przez Kubernetes |
+| Wykresy, raport | w toku |
 
 ## Szybki start
 
 Z katalogu głównego repozytorium (wymagane: Docker, kind, kubectl, uv).
+Do raportu: TeX Live z pakietami szablonu WEiI; na Fedorze oprócz podstawowej instalacji potrzebne są
+`texlive-times`, `texlive-courier` i `sudo dnf install 'tex(enumitem.sty)' 'tex(listingsutf8.sty)' 'tex(tocloft.sty)'
+'tex(chngcntr.sty)' 'tex(nowidow.sty)' 'tex(scalerel.sty)' 'tex(multirow.sty)'`.
 
 ```bash
 uv venv --python 3.12 .venv && source .venv/bin/activate
@@ -75,6 +85,7 @@ make deploy-warm                                # A z migawką, pusty B, failove
 make status                                     # pody, kto jest w Service, zdarzenia controllera
 make verify                                     # cały zbiór testowy przez A i B: identyczne decyzje?
 make experiment STRATEGY=warm FAULT=F1 N=10     # seria awarii → results/raw/
-make stages                                     # przestój i jego etapy, mediany dla strategii
+make stages FAULT=F1                            # przestój i jego etapy, mediany dla strategii (też F3, F4, F-SHA, F5…)
+make report                                     # raport LaTeX → report/main.pdf (szablon WEiI)
 curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' -d @experiments/record_benign.json
 ```

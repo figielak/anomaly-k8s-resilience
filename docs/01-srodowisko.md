@@ -58,6 +58,10 @@ na jednym węźle, więc awaria węzła nie wyłącza obu naraz.
 | B: CPU rezerwacja / limit | 0,25 / 2 rdzenie | |
 | B: pamięć rezerwacja / limit | 256 / 512 MiB | B z modelem zajmuje ok. 255 MiB; po przekroczeniu limitu proces zostaje zabity (OOMKilled) |
 
+Tabela opisuje wdrożenie podstawowe, w którym A uczy model. W strategiach cold, warm i hot A nie uczy, tylko wczytuje
+migawkę, więc dostaje takie same zasoby jak B (CPU 0,25 / 2 rdzenie, pamięć 256 / 512 MiB). Dzięki temu koszt A i B
+można porównać, a awaria braku pamięci działa w A tak samo we wszystkich trzech strategiach ([06-strategie.md](06-strategie.md)).
+
 Ustawienia watchdoga aplikacji (co ile samotest modelu, progi alarmu złych danych) są w tych samych manifestach
 jako zmienne środowiskowe. Ich znaczenie opisuje [04-usluga.md](04-usluga.md).
 
@@ -96,5 +100,6 @@ Pod usuwano poleceniem `kubectl delete pod` w 10. sekundzie 60-sekundowego pomia
 - **hot:** druga replika przejęła cały ruch od razu. Odtworzenie usuniętego poda przywraca zapas, a nie dostępność.
 
 Wyniki dotyczą atrapy i zostają jako punkt odniesienia: odtworzenie samego kontenera, bez stanu modelu.
-Obecna usługa ma środowisko z PyTorch (start ok. 2,7 s) i model, który trzeba wyuczyć albo pobrać, więc
-przestoje wszystkich strategii odtwarzania zostaną zmierzone na niej ponownie.
+Obecna usługa ma środowisko z PyTorch (start ok. 2,7 s) i model, który trzeba wyuczyć albo pobrać. Przestoje
+wszystkich strategii odtwarzania zmierzono na niej ponownie: usunięcie poda w [07-pomiary.md](07-pomiary.md),
+pozostałe awarie w [08-awarie.md](08-awarie.md).

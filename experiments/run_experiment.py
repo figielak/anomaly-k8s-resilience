@@ -265,7 +265,10 @@ def f_store_restore(ctx: Ctx) -> dict:
 
 def f_ftp(ctx: Ctx) -> dict:
     kubectl("scale", "deploy/model-store", "--replicas=0")
-    # the FTP server (PID 1, no SIGTERM handler) would linger for the 30 s grace period
+    # The FTP server (PID 1, no SIGTERM handler) stops only at SIGKILL after the 30 s
+    # grace period of the scale-down; measured in M7: --grace-period=1 below does NOT
+    # shorten it (~31 s). So the store is surely gone when A is deleted (F1 below) and
+    # comes back store_down seconds later; analyse F-FTP from a_deleted_mono, not t0.
     kubectl("delete", "pod", "-l", "app=model-store", "--grace-period=1", "--wait=true")
     store_down = mono()
 

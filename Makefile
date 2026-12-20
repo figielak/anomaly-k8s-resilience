@@ -6,7 +6,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)
 
 .PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke controller-image \
         train deploy-zero deploy-cold deploy-warm deploy-hot undeploy status load-b \
-        experiment stages verify \
+        experiment stages verify report report-clean \
         _check-images _check-controller-image _check-snapshot
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
@@ -177,3 +177,11 @@ verify: _check-images undeploy
 	@$(MAKE) --no-print-directory load-b
 	kubectl wait --for=condition=Ready pod -l app=ad,role=b --timeout=60s
 	python3 experiments/verify_equivalence.py
+
+# Report (WEiI LaTeX template, report/weiiszablon.sty unchanged) -> report/main.pdf.
+# Places still to write are marked in red: grep -n dopisac report/chapters/*.tex
+report:             ## build report/main.pdf (pdflatex + bibtex via latexmk)
+	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+
+report-clean:       ## remove LaTeX auxiliary files (keeps main.pdf)
+	cd report && latexmk -c main.tex

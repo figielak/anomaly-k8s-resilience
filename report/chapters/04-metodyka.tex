@@ -1,0 +1,22 @@
+\section{Metodyka badań}
+\label{sec:metodyka}
+
+\subsection{Pytania badawcze i hipotezy}
+\dopisac{RQ1--RQ4 i hipotezy H1--H4 (z CLAUDE.md, sekcja 2), sformułowane w formie bezosobowej}
+
+\subsection{Przebieg pojedynczego eksperymentu}
+\dopisac{reset strategii, sprawdzenie stanu wyjściowego, prober co 100 ms, watcher, wstrzyknięcie po 10 s, zebranie
+zdarzeń, jeden zegar monotoniczny -- materiał: docs/07-pomiary.md}
+
+\subsection{Katalog awarii}
+\dopisac{tabela awarii z kolumnami: identyfikator, awaria, sposób wywołania, watchdog, oczekiwana reakcja,
+strategie (label tab:awarie) -- materiał: docs/08-awarie.md}
+
+\subsection{Miary}
+\dopisac{przestój = najdłuższy ciąg nieudanych żądań; etapy przestoju; rozmiary; zużycie RAM/CPU; równoważność
+modelu w A i B; liczba powtórzeń; odrzucone powtórzenia (results/rejected.csv)}
+
+\subsection{Ograniczenia metody}
+\dopisac{kind to nie środowisko produkcyjne; FTP bez szyfrowania (produkcyjnie SFTP lub magazyn obiektowy);
+niezrównoważenie i krytyka CIC-IoT2023; determinizm PyTorch na CPU; zależność czasu uczenia od sprzętu; F3 bada
+limit kontenera, nie brak pamięci węzła}
