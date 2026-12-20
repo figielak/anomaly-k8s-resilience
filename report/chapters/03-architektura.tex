@@ -16,6 +16,38 @@ zmiana nazwy, LATEST); wczytywanie: SHA-256, wersja, wagi, canary, dopiero potem
 wersji \cite{RFC959,pyftpdlib,PyTorchLoad} -- materiał: docs/03-model.md, docs/05-magazyn-migawek.md}
 
 \subsection{Strategie odtwarzania}
+\label{sec:strategie}
+
+Przygotowano cztery strategie odtwarzania usługi: ponowne uczenie (zero), zimną rezerwę (cold), ciepłą rezerwę
+(warm) i~gorącą rezerwę (hot). We wszystkich przenoszono ten sam stan wyuczonego modelu tą samą procedurą wczytania
+migawki. Strategie różniły się momentem, w~którym model trafiał do kontenera obsługującego ruch
+(tab.~\ref{tab:moment-przeniesienia}). Wczesne przeniesienie skracało czas odtworzenia, ale podnosiło koszt
+utrzymania gotowości. W~strategii zimnej po awarii należało uruchomić środowisko i~przenieść model. W~ciepłej
+pozostawało już tylko przeniesienie modelu. W~gorącej wystarczało przestać kierować ruch do uszkodzonej kopii.
+Strategia zero stanowiła punkt odniesienia: odtworzenie bez migawki, z~ponownym uczeniem.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Moment przeniesienia modelu w~poszczególnych strategiach odtwarzania}
+	\label{tab:moment-przeniesienia}
+	\small
+	\begin{tabular}{@{}lp{0.36\textwidth}p{0.36\textwidth}@{}}
+		\toprule
+		Strategia & Moment, w~którym model trafia do kontenera & Przeniesienie po awarii kontenera A \\
+		\midrule
+		zero & nigdy, nowy kontener uczy model od nowa & brak (punkt odniesienia) \\
+		cold & przy starcie nowego kontenera, po awarii & tak, do nowo uruchamianego kontenera \\
+		warm & po awarii, na polecenie kontrolera, do działającego kontenera B bez modelu & tak, do kontenera
+		z~gotowym środowiskiem \\
+		hot & przed awarią, przy starcie drugiej kopii & nie, model jest już w~drugiej kopii \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Scenariusz wskazany w~zaleceniach prowadzącego, czyli przeniesienie wyuczonego modelu do drugiego kontenera
+z~gotowym środowiskiem bez ponownego uczenia, odpowiadał bezpośrednio strategii ciepłej rezerwy. Dlatego tę
+strategię przyjęto jako główną.
+
 \dopisac{zero, cold, warm, hot -- tabela konfiguracji i kosztu gotowości; overlaye Kustomize \cite{Kustomize};
 reguła: ruchem steruje wyłącznie readiness -- materiał: docs/06-strategie.md}
 
