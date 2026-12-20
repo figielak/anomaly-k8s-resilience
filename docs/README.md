@@ -13,5 +13,5 @@ Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i `data/` oraz 
 | [06-strategie.md](06-strategie.md) | strategie odtworzenia zero/cold/warm/hot i moment przeniesienia modelu w każdej z nich, failover-controller, wdrożenie |
 | [07-pomiary.md](07-pomiary.md) | eksperyment awarii: reset, prober, watcher, pliki wyników, etapy przestoju; równoważność A i B |
 | [08-awarie.md](08-awarie.md) | katalog awarii F1–F6, F-SHA, F-VER, F-FTP, F5: wywołanie, watchdog, oczekiwana reakcja; symulator ruchu; wyniki wszystkich awarii i zestawienie |
-| [09-przenoszenie-modelu.md](09-przenoszenie-modelu.md) | przeniesienie modelu z A do B krok po kroku: czasy etapów, diagram sekwencji, warunki zgodności, punkty awarii i watchdogi |
+| [09-przenoszenie-modelu.md](09-przenoszenie-modelu.md) | cztery poziomy przenoszenia (obraz, uczenie od zera, migawka, zrzut procesu CRIU): rozmiar, czas, trudność; koszt gotowości (pamięć); przeniesienie z A do B krok po kroku: czasy etapów, diagram sekwencji, warunki zgodności, punkty awarii i watchdogi |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

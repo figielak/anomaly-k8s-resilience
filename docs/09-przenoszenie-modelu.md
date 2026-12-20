@@ -1,7 +1,8 @@
 # Przeniesienie wyuczonego modelu do drugiego kontenera
 
 Ten dokument opisuje krok po kroku, jak wyuczony model przechodzi z kontenera A do kontenera B, ile trwa każdy krok,
-co musi się zgadzać między A i B i co może się po drodze zepsuć. Przykładem jest strategia warm: B działa przed
+co musi się zgadzać między A i B i co może się po drodze zepsuć. Porównuje też przeniesienie samego modelu z innymi
+sposobami odtworzenia usługi i podaje, ile pamięci kosztuje gotowość w każdej strategii. Przykładem jest strategia warm: B działa przed
 awarią, ma gotowe środowisko (Python, PyTorch, kod usługi), ale nie ma modelu. Model dostaje dopiero po awarii A,
 bez ponownego uczenia.
 
@@ -14,6 +15,81 @@ Przenoszona jest tylko migawka modelu, ok. 146 KB w sześciu plikach ([03-model.
 (`model.pt`), parametry przygotowania danych, próg decyzji, rekordy kontrolne z oczekiwanymi wynikami, metadane
 i sumy SHA-256. Kod sieci, biblioteki i interpreter są już w B, bo pochodzą z tego samego obrazu kontenera co A.
 Dzięki temu przeniesienie to kilka plików przez FTP, a nie cały kontener.
+
+## Cztery poziomy przenoszenia
+
+Usługę po awarii można odtworzyć, przenosząc różnie dużo. Porównano cztery poziomy, od największego do najmniejszego
+fragmentu, który musi powstać od nowa:
+
+| Poziom | Co jest przenoszone | Rozmiar | Czas odtworzenia | Co musi się zgadzać | Kroki własne | Kod własny |
+|---|---|---|---|---|---|---|
+| (a) cały kontener z obrazu, model w obrazie | obraz: środowisko i model | 414 MB (skompresowany), 1 410 MB po rozpakowaniu | 7,6 s (pierwsza wersja projektu, atrapa, obraz już na węźle) | nic poza architekturą węzła | 0 – robi to Kubernetes | 97 linii manifestów |
+| (b) uczenie od zera | nic – nowy kontener uczy model z danych | dane: 389 MB (część treningowa) | 13,7 s, z czego dane i uczenie 7,9 s | te same dane, podział i parametry uczenia | 2 (uczenie, publikacja) | trening już istniał |
+| (c) **sam model (migawka)** | wagi, przygotowanie danych, próg, rekordy kontrolne, metadane | **146 KB**, z czego wagi 32 KB | wczytanie 0,14 s; przestój warm 1,0 s, cold 4,75 s | 10 warunków (tabela niżej) | 9 kroków przeniesienia + 4 kroki publikacji | ok. 1 080 linii Pythona + ok. 345 linii manifestów |
+| (d) zrzut pamięci procesu (CRIU) | cała pamięć procesu: interpreter, PyTorch, model, otwarte pliki i gniazda | ok. 169 MiB (`RssAnon`) na proces | nie mierzono (zrzutu nie wdrożono) | jądro, wersja CRIU, identyczne pliki obrazu, zestaw instrukcji procesora, przestrzenie PID i sieci | zrzut, przesłanie, odtworzenie poza Kubernetes | zewnętrzne narzędzie i konfiguracja węzłów |
+
+Źródła liczb: `results/raw/SIZES_r01.json` (pamięć, obraz, migawka, kod),
+[07-pomiary.md](07-pomiary.md) (czasy z serii usunięcia poda), [01-srodowisko.md](01-srodowisko.md) (pierwsza
+wersja projektu).
+
+Wnioski:
+
+- **Migawka jest ok. 1 200 razy mniejsza od zrzutu procesu** (146 KB wobec ok. 169 MiB). Prawie cały zrzut procesu
+  to stan interpretera i PyTorch. Kontener B i tak ma te same biblioteki z obrazu, więc przenoszenie ich nic nie daje.
+  Same wagi modelu (32 KB) to ok. 0,01% pamięci procesu.
+- **Migawka nie wymaga ponownego uczenia i nie zależy od danych.** B nie potrzebuje zbioru danych, a czas wczytania
+  (0,14 s) nie zależy od jego rozmiaru. Ponowne uczenie trwa na tym fragmencie danych 7,9 s, a przy większym zbiorze
+  trwałoby proporcjonalnie dłużej.
+- **Ceną migawki jest kod i warunki zgodności.** Obraz (a) i ponowne uczenie (b) nie wymagają sprawdzania zgodności,
+  bo środowisko i model powstają razem. Migawka wymaga 10 sprawdzeń, bo model i środowisko powstają osobno. CRIU
+  wymaga zgodności na poziomie jądra i sprzętu, a tego aplikacja sama nie sprawdzi.
+- **Model w obrazie (a)** odtwarza się bez żadnego kodu, ale każda nowa wersja modelu wymaga zbudowania i rozesłania
+  nowego obrazu o rozmiarze setek MB. Dlatego w obecnej wersji wagi są poza obrazem.
+
+### Dlaczego zrzut procesu to ok. 169 MiB, a nie 258 MiB
+
+Pamięć procesu usługi z modelem (`/proc/1/status`, pod A w strategii warm):
+
+| Pole | Wartość | Co zawiera | Czy wchodzi do zrzutu CRIU |
+|---|---|---|---|
+| `VmRSS` | 258 MiB | cała pamięć procesu w RAM | – |
+| `RssAnon` | 169 MiB | sterta, tensory, stan interpretera i PyTorch | tak |
+| `RssFile` | 89 MiB | biblioteki i moduły Pythona wczytane z plików obrazu | nie – odtwarzane z obrazu, który musi być identyczny |
+
+CRIU zapisuje pamięć, której nie da się odczytać z plików, i odtwarza proces z tymi samymi identyfikatorami, plikami
+i połączeniami sieciowymi ([criu.org](https://criu.org/)). Kubernetes potrafi wykonać zrzut kontenera (*container checkpoint*), ale jest
+on przeznaczony do analizy. Kubernetes nie ma mechanizmu odtworzenia go jako poda ([Forensic container checkpointing in Kubernetes](https://kubernetes.io/blog/2022/12/05/forensic-container-checkpointing-alpha/)). Do tego
+PyTorch wybiera kod obliczeń pod konkretny procesor, więc proces odtworzony na węźle z innym zestawem instrukcji
+mógłby przestać działać. Z tych powodów zrzutu procesu nie wdrożono, a poziom (d) opisano tylko szacunkiem.
+
+## Koszt gotowości
+
+Pamięć procesu usługi i zużycie według Kubernetes (`kubectl top`), bez ruchu, ok. 70 s po osiągnięciu stanu:
+
+| Stan | `VmRSS` | `RssAnon` | `kubectl top` | CPU |
+|---|---|---|---|---|
+| B bez modelu (warm, czeka) | 243 MiB | 163 MiB | 167 MiB | 4 m |
+| B po wczytaniu modelu | 258 MiB | 170 MiB | 175 MiB | 5 m |
+| A z modelem (warm) | 258 MiB | 169 MiB | 175 MiB | 5 m |
+| każda z dwóch kopii (hot) | 258 MiB | 169 MiB | 174 MiB | 5–6 m |
+
+| Strategia | Co działa przed awarią | Pamięć razem (`VmRSS`) |
+|---|---|---|
+| zero, cold | A | 258 MiB |
+| warm | A + pusty B | 501 MiB |
+| hot | A + B z modelem | 516 MiB |
+
+**Pusty kontener B kosztuje prawie tyle co pełny.** Model dokłada do procesu tylko ok. 15 MiB. Większość pamięci
+to interpreter i zaimportowany PyTorch, a pusty B musi je mieć, żeby przenieść model bez startu środowiska. Warm
+zużywa więc ok. 97% pamięci hot, a daje przestój 1,0 s zamiast 0 s. Przy tak małym modelu warm nie oszczędza
+pamięci względem hot. Oszczędność rosłaby z rozmiarem modelu: przy modelu zajmującym setki MB pusty B byłby wyraźnie
+mniejszy od pełnej kopii. Przy bezczynności każdy kontener zużywa ok. 5 milirdzeni procesora (5 m).
+
+`kubectl top` pokazuje mniej niż `VmRSS`, mniej więcej tyle co `RssAnon`. Strony bibliotek z obrazu są wspólne dla
+kontenerów na węźle i Kubernetes nie zawsze dolicza je do danego kontenera.
+
+Uczenie (strategia zero) potrzebuje chwilowo dużo więcej: szczyt 1 290 MiB, dlatego A w tej strategii ma limit
+2 GiB zamiast 512 MiB ([04-usluga.md](04-usluga.md)).
 
 ## Procedura
 
