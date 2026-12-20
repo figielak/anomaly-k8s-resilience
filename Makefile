@@ -6,7 +6,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)
 
 .PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke controller-image \
         train deploy-cold deploy-warm deploy-hot undeploy status load-b \
-        experiment stages verify report report-clean \
+        experiment stages plots verify report report-clean slides \
         _check-images _check-controller-image _check-snapshot
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
@@ -167,6 +167,11 @@ experiment:         ## make experiment STRATEGY=warm FAULT=F1 N=10
 
 stages:             ## downtime + stages per run and medians per strategy (FAULT=F1)
 	python3 analysis/stages.py --fault $(FAULT)
+
+# Figures for the report (results/plots/*.pdf) from results/processed (make stages) and results/raw.
+plots:              ## make stages for F1, F3, F-SHA, F5, then results/plots/*.pdf
+	for f in F1 F3 F-SHA F5; do python3 analysis/stages.py --fault $$f > /dev/null; done
+	.venv/bin/python analysis/make_plots.py
 
 # A trains in the cluster and serves; B gets the model only from FTP; the whole test set
 # goes through both -> results/raw/EQ_rNN.json. Expected: 0 different decisions.
