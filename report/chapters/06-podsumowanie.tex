@@ -1,17 +1,41 @@
-\section{Podsumowanie}
+\section{Podsumowanie i~wnioski}
 \label{sec:podsumowanie}
 
-Strategie odtwarzania różniły się przede wszystkim momentem przeniesienia modelu
-(tab.~\ref{tab:moment-przeniesienia}). Samo przeniesienie migawki trwało ułamek sekundy: pobranie, weryfikacja
-i~wczytanie zajmowały kilkadziesiąt milisekund, a~z~przeliczeniem rekordów kontrolnych około 0,2~s. Od wykrycia
-awarii do gotowości modelu w~kontenerze B mijało około 0,3~s. Czas przestoju
-wyznaczały głównie inne czynniki: wykrycie awarii, start środowiska w~strategii zimnej oraz sondy i~reguły ruchu
-Kubernetes. Uszkodzona migawka była zawsze odrzucana przed wczytaniem wag, a~usługa wracała na poprzedniej
-wersji bez wydłużenia przestoju. Błędne dane nie powodowały ani restartu, ani przełączenia.
+\subsection{Wybór strategii}
 
-\dopisac{1--3 strony: odpowiedzi na RQ1--RQ4, weryfikacja hipotez H1--H4, zalecenia (kiedy cold, warm, hot),
-możliwe rozszerzenia (CI/CD, bezpośrednie sondowanie A przez kontroler, SFTP lub magazyn obiektowy, CRIU)}
+\textbf{Dla badanego modelu najkrótsze przerwy zapewniła gorąca rezerwa.}
+Po usunięciu poda najdłuższy zaobserwowany przestój wyniósł 0,1~s,
+a~po wyczerpaniu pamięci 0,5~s. Wczytanie modelu do drugiego poda
+przed awarią zwiększyło sumę RSS procesów usługi o~15~MiB względem
+ciepłej rezerwy. Pozwoliło też zrezygnować z~kontrolera przełączenia.
 
-Autor za własny wkład pracy uważa:
-\dopisac{wyliczenie własnych elementów, np. format migawki z weryfikacją, kontroler przełączenia, strategie
-w~postaci overlayów, narzędzia pomiarowe i katalog awarii, pomiary i ich analiza}
+Wśród wariantów z~jednym podem usługi lepszy wynik dała zimna rezerwa.
+Po usunięciu A klient czekał na powrót usługi od 3,5 do 4,8~s.
+W~żadnej z~pięciu prób z~ponownym uczeniem przestój nie był krótszy
+niż 13,4~s. Szczytowe zużycie pamięci procesu podczas uczenia wynosiło
+około 1\,290~MiB.
+
+\subsection{Ocena hipotez}
+
+\begin{description}[leftmargin=1.25cm,labelwidth=0.9cm,itemsep=3pt]
+	\item[H1] \textbf{Nie potwierdzono.} Przy uruchomieniu nowego poda stosunek
+	median wyniósł $13{,}70/4{,}75=2{,}88$. Do uzyskania ponad dziesięciokrotnej
+	różnicy potrzebny był już działający pod B.
+	\item[H2] \textbf{Potwierdzono dla F1.} Inicjalizacja procesu trwała 2,63~s
+	przy medianie przestoju 4,75~s. Wczytanie migawki zajęło tylko 26~ms.
+	\item[H3] \textbf{Potwierdzono częściowo.} W~ciepłej rezerwie czas od wykrycia
+	usunięcia A do udanego żądania przekroczył 2~s w~3 z~11 prób.
+	W~gorącej rezerwie mediana przestoju wyniosła 0~s po usunięciu A
+	i~0,25~s po wyczerpaniu pamięci.
+	\item[H4] \textbf{Potwierdzono w~badanych przypadkach.} Uszkodzenie wag
+	spowodowało powrót do poprzedniej wersji, a~błędne dane wywołały
+	alarm bez restartu ani przełączenia.
+\end{description}
+
+Węzły działały na jednym komputerze, a~wagi zajmowały 32~kB. Pomiary
+nie określają czasu przełączenia między fizycznymi serwerami ani kosztu
+utrzymania rezerwy dla większych modeli.
+
+Autorzy opracowali format migawki i~mechanizm jej weryfikacji,
+zaimplementowali usługę i~kontroler przełączenia, przygotowali trzy warianty
+wdrożenia oraz wykonali pomiary i~przeanalizowali wyniki.

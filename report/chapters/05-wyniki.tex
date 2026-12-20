@@ -1,116 +1,192 @@
 \section{Wyniki}
 \label{sec:wyniki}
 
-% Liczby wyłącznie z results/processed (make stages) i results/raw; wykresy z analysis/ do results/plots.
+\subsection{Przestój po usunięciu poda A}
 
-\subsection{Rozmiary i koszt zasobów}
+Wczytanie migawki w~nowym podzie zamiast ponownego uczenia skróciło
+medianę przestoju z~13,70 do 4,75~s, czyli o~8,95~s (65\%).
+Uruchomienie środowiska B przed awarią skróciło ją o~kolejne 3,75~s
+(tab.~\ref{tab:f1}).
+
+\begin{table}[htbp]
+	\centering
+	\caption{Usunięcie poda (F1). Błędy zliczono we wszystkich próbach serii.}
+	\label{tab:f1}
+	\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+		\toprule
+		Wariant & $n$ & Mediana [s] & Zakres [s] & Błędy / żądania \\
+		\midrule
+		Ponowne uczenie & 5 & 13,70 & 13,4--14,7 & 169 / 2\,485 \\
+		Zimna rezerwa & 10 & 4,75 & 3,5--4,8 & 173 / 5\,720 \\
+		Ciepła rezerwa & 11 & 1,00 & 1,0--2,2 & 116 / 6\,581 \\
+		Gorąca rezerwa & 10 & 0,00 & 0,0--0,1 & 1 / 6\,010 \\
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{gantt}
+	\caption{Mediany czasu od usunięcia A do gotowości modelu i~do pierwszego
+	udanego żądania po błędzie. W~gorącej rezerwie model był gotowy przed
+	awarią, a~w~9 z~10 prób klient nie odnotował błędu.}
+	\label{fig:gantt}
+\end{figure}
+
+W~wariancie z~ponownym uczeniem przygotowanie modelu zajmowało 7,89~s.
+Obejmowało odczyt danych (3,81~s), uczenie (1,70~s), ocenę, zapis
+i~sprawdzenie migawki. W~zimnej rezerwie pobranie i~wczytanie
+migawki zajmowały 26~ms, a~inicjalizacja procesu z~bibliotekami 2,63~s.
+Model był gotowy po 3,57~s od wywołania awarii. Gotowy pod pojawiał
+się w~EndpointSlice po 4,49~s.
+
+\clearpage
+\subsection{Ciepła rezerwa od strony klienta}
+
+Kontroler wykrywał usunięcie A po 88~ms. Od wykrycia do gotowości
+modelu w~B upływało 317~ms, a~od tej chwili do pierwszego udanego
+żądania jeszcze 848~ms. Wczytanie migawki w~B zajmowało 209~ms,
+w~tym 11~ms na pobranie plików i~165~ms na test 256 rekordów kontrolnych.
+Podano mediany z~11 prób.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Dwie próby F1 z~ciepłą rezerwą. Czasy zdarzeń w~sekundach
+	od wydania polecenia usunięcia A.}
+	\label{tab:proby}
+	\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+		\toprule
+		Zdarzenie & Próba 02 & Próba 03 \\
+		\midrule
+		Wykrycie usunięcia A & 0,088 & 0,087 \\
+		Wysłanie polecenia wczytania modelu & 0,174 & 0,179 \\
+		Pierwsze nieudane żądanie klienta & 0,194 & 0,198 \\
+		Przyjęcie polecenia przez B & 0,196 & 0,200 \\
+		Zakończenie pobierania z~FTP & 0,230 & 0,233 \\
+		Sprawdzenie sum SHA-256 & 0,231 & 0,234 \\
+		Sprawdzenie wersji i~architektury & 0,234 & 0,237 \\
+		Wczytanie wag & 0,240 & 0,246 \\
+		Zakończenie testu rekordów kontrolnych & 0,404 & 0,429 \\
+		Gotowy model w~B & 0,405 & 0,429 \\
+		Potwierdzenie gotowości B przez kubelet & 0,593 & 1,259 \\
+		B gotowy w~EndpointSlice & 0,612 & 1,265 \\
+		Pierwsze udane żądanie po błędzie & 1,194 & 2,398 \\
+		\midrule
+		\textbf{Przestój [s]} & \textbf{1,000} & \textbf{2,200} \\
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+W~ośmiu próbach przerwa trwała 1,0~s, a~w~trzech 2,2~s.
+W~próbie 03 model był gotowy tylko 24~ms później niż w~próbie 02
+(tab.~\ref{tab:proby}). Oczekiwanie na wpis w~EndpointSlice wydłużyło się
+z~207 do 836~ms. Od wpisu do pierwszego sukcesu sondy upłynęło
+1\,133~ms wobec 582~ms w~próbie 02.
+
+\subsection{Czy po przeniesieniu zmieniły się decyzje?}
+
+Dla wersji \kod{ae-v6} i~\kod{ae-v17} porównano po 431\,629 wyników
+A i~B na te same rekordy testowe. W~obu testach każdy pod wskazał
+411\,976 anomalii. We wszystkich 863\,258 parach odpowiedzi wartości
+błędu rekonstrukcji i~decyzje były identyczne.
+
+\clearpage
+\subsection{Brak pamięci, uszkodzenie migawki i~błędne dane}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{downtime}
+	\caption{Odcinek pokazuje zakres przestojów, romb medianę, a~$n$ liczbę prób.}
+	\label{fig:przestoj}
+\end{figure}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Mediana przestoju w~sekundach i~zakres w~nawiasach}
+	\label{tab:watchdogi}
+	\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
+		\toprule
+		Awaria & Zimna & Ciepła & Gorąca \\
+		\midrule
+		F3, brak pamięci & 4,0 (3,8--5,1) & 2,8 (2,2--3,7) & 0,25 (0--0,5) \\
+		F-SHA, plik wag & 3,5 (3,4--3,6) & 1,0 (0,9--2,2) & -- \\
+		F5, błędne dane & -- & 0 (0--0) & -- \\
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+\textbf{F3.} W~31 z~31 prób po wyczerpaniu pamięci (\kod{OOMKilled}, kod 137)
+kubelet restartował kontener A w~tym samym podzie. W~ciepłej rezerwie
+A tracił gotowość po 0,90~s, a~kontroler reagował po 1,96~s od awarii,
+wliczając sekundę oczekiwania na powrót A. W~gorącej rezerwie błędy
+wystąpiły w~9 z~10 prób (31 na 6\,004 żądania).
+
+\textbf{F-SHA.} W~każdej z~11 prób kontrola SHA-256 wykryła uszkodzenie
+\kod{model.pt} przed wczytaniem wag. Usługa odrzuciła \kod{ae-v17} i~przywróciła \kod{ae-v16}.
+
+\textbf{F5.} Usługa zwróciła HTTP~422 dla 1\,200 błędnych żądań
+(m.in. brak cechy, \kod{NaN}, wadliwy JSON) i~HTTP~200 dla wszystkich
+2\,404 poprawnych. Alarm pojawił się po 5,20--5,31~s, gdy udział błędów
+przekroczył 20\% w~oknie 30~s z~co najmniej 20 żądaniami.
+Nie wystąpił restart ani przełączenie na B.
+
+\clearpage
+\subsection{Rozmiar migawki i~koszt gotowości}
 \label{sec:rozmiary}
 
-Porównano cztery poziomy, na których można przenieść stan usługi po awarii: cały kontener z~modelem wbudowanym
-w~obraz, ponowne uczenie w~nowym kontenerze, przeniesienie samego modelu (migawki) oraz zrzut pamięci procesu
-narzędziem CRIU (tab.~\ref{tab:poziomy}). Rozmiary i~zużycie pamięci odczytano w~klastrze (\kod{SIZES\_r01}), czasy
-pochodziły z~serii usunięcia kontenera A. Zrzutu pamięci procesu nie wdrożono, dlatego jego rozmiar oszacowano na
-podstawie pamięci anonimowej procesu usługi.
+Plik z~danymi uczącymi był około 2\,660 razy większy od migawki.
+Przy zmianie modelu wystarczała publikacja nowego katalogu na FTP.
 
 \begin{table}[htbp]
 	\centering
-	\caption{Poziomy przenoszenia stanu usługi}
+	\caption{Dane potrzebne do odtworzenia usługi i~warunki ich użycia}
 	\label{tab:poziomy}
 	\small
-	\begin{tabular}{@{}L{0.16\textwidth}L{0.17\textwidth}L{0.17\textwidth}L{0.22\textwidth}L{0.16\textwidth}@{}}
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llL{0.46\linewidth}@{}}
 		\toprule
-		Poziom & Rozmiar & Czas & Warunki zgodności & Kod własny \\
+		Zasób & Rozmiar & Warunek odtworzenia \\
 		\midrule
-		kontener z~modelem w~obrazie & 414~MB (skompr.), 1410~MB (rozpak.) & 7,6~s\textsuperscript{a} & brak & 97 wierszy
-		manifestów \\
-		ponowne uczenie & dane 389~MB & 13,7~s (uczenie z~danymi 7,9~s) & te same dane, podział, parametry & -- \\
-		migawka modelu & 146~KB (wagi 32~KB) & wczytanie 0,14~s; przestój 1,0~s (warm), 4,75~s (cold) & 10 warunków
-		(podrozdz.~\ref{sec:procedura}) & ok. 1080 wierszy Pythona, 345 wierszy manifestów \\
-		zrzut procesu (CRIU) & ok. 169~MiB na proces\textsuperscript{b} & nie mierzono & jądro, CRIU, pliki obrazu,
-		zestaw instrukcji procesora & narzędzie zewnętrzne \\
+		Obraz bez wag & 414~MB & dostęp do obrazu i~źródła modelu \\
+		Dane uczące & 389~MB & odtworzenie podziału danych i~parametrów uczenia \\
+		Migawka & 146~kB & zgodność z~kodem sieci i~schematem wejścia \\
+		Zrzut procesu & ok.~169~MiB & zgodne jądro, biblioteki i~środowisko CRIU \\
 		\bottomrule
-	\end{tabular}
-
-	\smallskip
-	\parbox{\textwidth}{\footnotesize \textsuperscript{a} pierwsza wersja stanowiska, usługa zastępcza bez modelu,
-	obraz obecny na węźle; \textsuperscript{b} pamięć anonimowa procesu (\kod{RssAnon})}
+	\end{tabular*}
 \end{table}
 
-Migawka była około 1200 razy mniejsza od szacowanego zrzutu procesu. Sam słownik wag stanowił około 0,01\% pamięci
-procesu usługi. Pozostałą część zajmowały interpreter Python i~biblioteka PyTorch, które kontener B i~tak zawierał,
-ponieważ pochodził z~tego samego obrazu. Z~pamięci procesu z~modelem (258~MiB) do zrzutu CRIU weszłaby jedynie
-pamięć anonimowa (169~MiB). Strony plików bibliotek (89~MiB) narzędzie odtwarza z~obrazu, który musi być
-identyczny \cite{CRIU}. Kubernetes umożliwiał wykonanie zrzutu kontenera, lecz przeznaczonego do analizy
-śledczej, bez mechanizmu odtworzenia go jako poda \cite{K8sCheckpoint}. Ponadto PyTorch dobiera kod obliczeń do
-zestawu instrukcji procesora, co ogranicza odtworzenie procesu na innym węźle. Ceną przeniesienia samego modelu
-okazały się kod i~warunki zgodności. W~pozostałych poziomach środowisko i~model powstawały razem, przy migawce
-osobno, dlatego zgodność należało sprawdzać jawnie.
-
-Zużycie pamięci przez proces usługi w~poszczególnych stanach gotowości zestawiono w~tab.~\ref{tab:pamiec}. Model
-zwiększał pamięć procesu jedynie o~około 15~MiB. Kontener B bez modelu zajmował więc prawie tyle samo pamięci co
-kontener z~modelem, ponieważ większość przypadała na zaimportowaną bibliotekę PyTorch. Kubernetes (\kod{kubectl
-top}) wskazywał wartości zbliżone do pamięci anonimowej. Strony bibliotek współdzielone z~obrazem nie były w~całości
-przypisywane do kontenera. W~stanie bezczynności każdy kontener zużywał około 5 milirdzeni procesora. Kontener A po
-uczeniu modelu (odtworzenie z~ponownym uczeniem) zajmował 427~MiB, a~w~trakcie uczenia chwilowo do 1290~MiB.
+Dla obrazu zsumowano rozmiary skompresowanych warstw. Rozmiar zrzutu
+CRIU jedynie oszacowano z~pamięci anonimowej A (\kod{RssAnon}).
+Pozostałe 89~MiB RSS stanowiły strony odwzorowane z~plików.
+Obsługa migawek i~przełączenia zajęła 1\,083 wiersze kodu w~Pythonie,
+w~tym 374 wiersze kontrolera. Pominięto puste wiersze, komentarze
+i~dokumentację (pomiar \kod{SIZES\_r01}).
 
 \begin{table}[htbp]
 	\centering
-	\caption{Pamięć procesu usługi w~stanach gotowości, bez ruchu}
-	\label{tab:pamiec}
-	\small
-	\begin{tabular}{@{}lrrrr@{}}
-		\toprule
-		Stan & \kod{VmRSS} [MiB] & \kod{RssAnon} [MiB] & \kod{RssFile} [MiB] & \kod{kubectl top} [MiB] \\
-		\midrule
-		B bez modelu (warm) & 243 & 163 & 80 & 167 \\
-		B po wczytaniu modelu & 258 & 170 & 88 & 175 \\
-		A z~modelem (warm) & 258 & 169 & 89 & 175 \\
-		każda z~kopii (hot) & 258 & 169 & 89 & 174 \\
-		\bottomrule
-	\end{tabular}
-\end{table}
-
-\dopisac{wykres rozmiarów w~skali logarytmicznej: migawka per plik, wagi, obraz, dane, szacunek zrzutu CRIU}
-
-\subsection{Równoważność modelu po przeniesieniu}
-\dopisac{431 629 rekordów, 0 różnych decyzji, wyniki identyczne co do bitu (EQ\_r01, EQ\_r02)}
-
-\subsection{Odtworzenie po usunięciu kontenera}
-\dopisac{F1 dla S1--S3 i ponownego uczenia (odniesienie): tabela median, wykres Gantta etapów, dostępność w czasie; odpowiedzi na RQ1 i RQ2}
-
-\subsection{Brak pamięci}
-\dopisac{F3 dla cold, warm, hot: tabela i wykres pudełkowy przestoju; OOM killer, restart w miejscu}
-
-\subsection{Uszkodzona migawka}
-\dopisac{F-SHA: odrzucenie przez SHA-256, powrót do poprzedniej wersji; uszkodzony model nie obsłużył ruchu}
-
-\subsection{Błędne dane wejściowe}
-\dopisac{F5: 422 i alarm bez restartu i bez przełączenia; dlaczego przeniesienie nie pomaga}
-
-\subsection{Koszt gotowości a czas przestoju}
-
-\begin{table}[htbp]
-	\centering
-	\caption{Pamięć utrzymywana w~gotowości a~mediana przestoju po usunięciu kontenera A}
+	\caption{Pamięć procesów usługi w~spoczynku i~zasoby zadeklarowane
+	w~manifestach Kubernetes. Wszystkie wartości w~MiB.}
 	\label{tab:koszt-gotowosci}
 	\small
-	\begin{tabular}{@{}llrr@{}}
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
 		\toprule
-		Strategia & Działające przed awarią & Pamięć (\kod{VmRSS}) [MiB] & Przestój [s] \\
+		Rezerwa & RSS A & RSS B & Suma RSS & Łączne \kod{requests.memory} \\
 		\midrule
-		ponowne uczenie & A po uczeniu & 427\textsuperscript{a} & 13,7 \\
-		cold & A & 258 & 4,75 \\
-		warm & A + B bez modelu & 501 & 1,0 \\
-		hot & A + B z~modelem & 516 & 0 \\
+		Zimna & 258 & -- & 258 & 256 \\
+		Ciepła & 258 & 243 & 501 & 576 \\
+		Gorąca & 258 & 258 & 516 & 512 \\
 		\bottomrule
-	\end{tabular}
-
-	\smallskip
-	\parbox{\textwidth}{\footnotesize \textsuperscript{a} w~trakcie uczenia do 1290~MiB}
+	\end{tabular*}
 \end{table}
 
-Ciepła rezerwa zużywała około 97\% pamięci rezerwy gorącej, przy przestoju 1,0~s zamiast 0~s
-(tab.~\ref{tab:koszt-gotowosci}). Przy badanym modelu, którego wagi zajmowały 32~KB, pusty kontener B nie był więc
-istotnie tańszy od pełnej kopii. Oszczędność ciepłej rezerwy rosłaby wraz z~rozmiarem modelu.
+RSS odczytano z~\kod{/proc/1/status} po ok.~70~s bez ruchu.
+Dla zimnej rezerwy przyjęto odczyt z~identycznego A w~ciepłej rezerwie.
+Suma RSS obejmuje tylko procesy usługi i~może dwukrotnie uwzględniać
+współdzielone strony. Pod zużywał w~spoczynku 4--6 milirdzeni CPU.
 
-\dopisac{zestawienie S1--S3 i ponownego uczenia: zasoby utrzymywane w gotowości vs mediana przestoju; odpowiedź na RQ3}
+W~manifestach każdy pod usługi żądał 256~MiB. Ciepła rezerwa wymagała
+dodatkowo 64~MiB dla kontrolera. W~porównaniu z~gorącą rezerwą suma RSS
+aplikacji była niższa o~15~MiB, ale suma żądań pamięci wyższa o~64~MiB.
+Pominięto wspólny serwer FTP.

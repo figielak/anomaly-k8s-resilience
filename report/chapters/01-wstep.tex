@@ -1,54 +1,34 @@
 \section{Wstęp}
 \label{sec:wstep}
 
-Systemy detekcji anomalii w ruchu sieciowym coraz częściej wykorzystują modele uczenia maszynowego, które uczą się
-charakterystyki ruchu normalnego i zgłaszają odstępstwa od niej. Popularną klasą takich modeli są autoenkodery:
-sieci neuronowe uczone odtwarzania swojego wejścia, dla których duży błąd rekonstrukcji rekordu wskazuje na ruch
-nietypowy \cite{Sakurada2014,Mirsky2018}. Z punktu widzenia eksploatacji usługa detekcji anomalii różni się od
-typowej usługi sieciowej tym, że jej poprawne działanie zależy nie tylko od kodu i środowiska uruchomieniowego, ale
-również od stanu wyuczonego modelu: wag sieci, parametrów wstępnego przetwarzania danych i progu decyzyjnego.
+Po usunięciu poda z~detektorem anomalii Kubernetes uruchamiał nową kopię usługi.
+Do wydania pierwszej decyzji potrzebne były jeszcze wagi autoenkodera, parametry
+skalowania 39~cech i~próg wykrywania anomalii. Sprawdzono, o~ile skróci się
+przestój, jeżeli usługa pobierze te dane z~migawki zapisanej po uczeniu.
 
-Platformy orkiestracji kontenerów, takie jak Kubernetes \cite{Burns2016}, automatyzują wdrażanie, skalowanie
-i~odtwarzanie usług po awarii. Kontroler wdrożenia utrzymuje zadaną liczbę replik, sondy wykrywają procesy
-niedziałające lub niegotowe do obsługi ruchu, a~kontroler węzłów przenosi obciążenie z~węzłów, które przestały
-odpowiadać \cite{K8sDeployment,K8sProbes,K8sTaints}. Mechanizmy te odtwarzają jednak kontener z~obrazu, czyli
-w~stanie początkowym. Jeżeli wyuczony model nie jest częścią obrazu, nowy kontener musi albo ponownie przeprowadzić
-uczenie, albo otrzymać model z~zewnątrz. Wbudowanie wag w~obraz wiąże natomiast każdą nową wersję modelu
-z~przebudową i~ponownym wdrożeniem obrazu.
+Porównano trzy warianty rezerwy. W~zimnej (\emph{cold}) po awarii uruchamiano
+nowy pod. W~ciepłej (\emph{warm}) drugi pod już działał i~czekał na model.
+W~gorącej (\emph{hot}) obie kopie od początku obsługiwały żądania.
+Punktem odniesienia było ponowne uczenie po każdym restarcie.
+Na rys.~\ref{fig:sonda} pokazano, jak tę samą awarię rejestrował klient usługi.
 
-Alternatywą dla obu podejść jest traktowanie wyuczonego modelu jako osobnego artefaktu: migawki stanu modelu,
-publikowanej po uczeniu w~magazynie dostępnym w~klastrze i~wczytywanej przez dowolny kontener z~gotowym
-środowiskiem. Takie podejście rodzi kilka pytań praktycznych. Ile czasu i~zasobów oszczędza wczytanie migawki
-w~porównaniu z~ponownym uczeniem? Z~jakich etapów składa się przeniesienie modelu do drugiego kontenera i~który
-z~nich dominuje? Ile kosztuje utrzymywanie kontenera zapasowego w~gotowości i~kiedy się to opłaca? Wreszcie: które
-awarie są wykrywane przez które mechanizmy nadzorujące (watchdogi) i~których awarii przeniesienie modelu ani restart
-kontenera nie usuwa, np. uszkodzonej migawki lub błędnych danych wejściowych?
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{availability}
+	\caption{Pierwsza próba każdego wariantu. Kreski oznaczają udane żądania,
+	a~pełne pasy pokazują przerwę od pierwszego błędu do kolejnego sukcesu.
+	W~chwili $t=0$ wydano polecenie usunięcia poda A.}
+	\label{fig:sonda}
+\end{figure}
 
-Zagadnienie przeniesienia stanu można rozpatrywać również na poziomie całego procesu, przez zrzut i~odtworzenie jego
-pamięci \cite{CRIU,K8sCheckpoint}. W~pracy przyjęto węższe ujęcie, zgodne z~zaleceniami prowadzącego: przenoszony
-jest wyłącznie stan wyuczonego modelu, a~środowisko uruchomieniowe pochodzi z~obrazu kontenera.
+W~pokazanych próbach klient odnotował 37 błędów przy ponownym
+uczeniu, 17 przy zimnej rezerwie i~10 przy ciepłej. Przy gorącej rezerwie
+wszystkie żądania zakończyły się powodzeniem. Pełne wyniki serii oraz koszt
+utrzymania drugiego poda zestawiono w~rozdziale~\ref{sec:wyniki}.
 
-Przyjęte założenia, stanowiące interpretację zaleceń prowadzącego projekt, były następujące:
-\begin{itemize}
-	\item migawką nazwano stan wyuczonego modelu PyTorch (słownik wag \kod{state\_dict}) wraz z~parametrami
-	przetwarzania wstępnego, progiem decyzyjnym, zestawem rekordów kontrolnych i~metadanymi, a~nie cały kontener,
-	\item kontener A uczył model na 80\% danych i~oceniał go na pozostałych 20\%, a~kontener B zawierał wyłącznie
-	środowisko Python z~wymaganymi bibliotekami i~otrzymywał nauczony model bez ponownego uczenia,
-	\item migawki udostępniano przez serwer FTP \cite{RFC959} działający w~klastrze,
-	\item obraz kontenera był jeden dla obu ról, nie zawierał wag i~był wskazywany po skrócie (digeście)
-	\cite{OCIImageSpec},
-	\item jako dane wykorzystano fragment zbioru CIC-IoT2023 \cite{Neto2023},
-	\item badania przeprowadzono w~lokalnym klastrze Kubernetes uruchomionym narzędziem kind \cite{kind}, złożonym
-	z~węzła sterującego i~dwóch węzłów roboczych,
-	\item model detekcji anomalii (autoenkoder) traktowano jako obciążenie testowe; nie był on przedmiotem
-	optymalizacji.
-\end{itemize}
-
-Celem pracy było opracowanie i~ocena mechanizmów automatycznego wdrażania i~odtwarzania usługi detekcji anomalii
-w~klastrze Kubernetes z~przeniesieniem stanu wyuczonego modelu PyTorch do kontenera z~gotowym środowiskiem, bez
-ponownego uczenia. Zakres pracy obejmował: przygotowanie danych i~usługi z~autoenkoderem, opracowanie formatu
-migawki modelu z~weryfikacją integralności, zgodności wersji i~poprawności wyników, uruchomienie magazynu migawek
-FTP, wdrożenie trzech strategii odtwarzania (zimna, ciepła i~gorąca rezerwa) wraz z~kontrolerem przełączenia,
-opracowanie watchdogów i~czterech symulowanych awarii (usunięcie kontenera, brak pamięci, uszkodzona migawka,
-błędne dane) oraz pomiar czasu przestoju, jego etapów i~kosztu utrzymania gotowości w~porównaniu z~odtworzeniem
-przez ponowne uczenie.
+Celem pracy było opracowanie automatycznego przełączenia usługi na drugi
+pod i~ustalenie, ile czasu oraz pamięci wymaga odtworzenie modelu bez uczenia.
+Sprawdzono zgodność decyzji po przeniesieniu modelu i~reakcję usługi na
+wyczerpanie pamięci, uszkodzenie pliku wag oraz błędne dane wejściowe.
+Skalowanie ograniczono do porównania jednej i~dwóch kopii usługi.
+Liczby replik nie zmieniano w~zależności od natężenia ruchu.

@@ -1,29 +1,43 @@
 \section{Stan wiedzy}
 \label{sec:stan-wiedzy}
 
-% Do 20% objętości raportu. Każdy akapit oparty na literaturze kończy się odnośnikiem \cite{...}.
+\subsection{Co trzeba zachować po uczeniu}
 
-\subsection{Detekcja anomalii w ruchu sieciowym}
-\dopisac{detekcja anomalii a sygnatury; autoenkoder i błąd rekonstrukcji \cite{Sakurada2014}; przykład systemu
-sieciowego \cite{Mirsky2018}; ograniczenia uczenia maszynowego w detekcji włamań \cite{Sommer2010}; zbiór
-CIC-IoT2023 \cite{Neto2023,CICIoT2023} i jego krytyka (niezrównoważenie, cecha Number) -- materiał:
-docs/02-zbior-danych.md}
+Autoenkoder uczy się odtwarzać rekordy ruchu normalnego. Duży błąd rekonstrukcji
+wskazuje na odstępstwo od wzorca~\cite{Sakurada2014,Mirsky2018}.
+Dla wektora przeskalowanych cech $x$ i~jego rekonstrukcji $\hat{x}$
+w~badanej usłudze stosowano regułę
+\begin{equation}
+	s(x)=\frac{1}{39}\sum_{i=1}^{39}(x_i-\hat{x}_i)^2,
+	\qquad \text{anomalia, gdy } s(x)>\tau .
+	\label{eq:decyzja}
+\end{equation}
+Kolejność i~skala cech decydują o~wartościach wejściowych. Zmiana progu $\tau$
+może zmienić decyzję nawet przy identycznym wyniku $s(x)$. Z~tego powodu
+wagi, parametry przetwarzania i~próg zapisano pod wspólnym numerem wersji.
 
-\subsection{Orkiestracja kontenerów w Kubernetes}
-\dopisac{od Borg do Kubernetes \cite{Verma2015,Burns2016}; Deployment i ReplicaSet \cite{K8sDeployment}; cykl
-życia poda i sondy startup/readiness/liveness \cite{K8sPodLifecycle,K8sProbes}; limity pamięci i OOM killer
-\cite{K8sResources}; awaria węzła, taints i eviction \cite{K8sTaints}; Service, EndpointSlice i kube-proxy
-\cite{K8sEndpointSlices,K8sVirtualIPs}}
+W~PyTorch słownik \kod{state\_dict} przechowuje parametry sieci, a~jej
+strukturę można odtworzyć z~kodu aplikacji~\cite{PyTorchSerialization,PyTorchLoad}.
+Alternatywą jest zrzut procesu za pomocą CRIU, obejmujący także stan
+interpretera i~wymagający zgodnego środowiska systemowego~\cite{CRIU,K8sCheckpoint}.
+Rozdzielenie obrazu i~wag pozwoliło wczytywać kolejne wersje modelu bez
+przebudowy obrazu.
 
-\subsection{Przenoszenie stanu usług}
-\dopisac{zrzut procesu CRIU i checkpoint kontenera w Kubernetes \cite{CRIU,K8sCheckpoint} -- dlaczego nie
-wdrożono (rozmiar, zgodność jądra, stan alfa); serializacja modelu PyTorch, state\_dict i weights\_only
-\cite{PyTorchSerialization,PyTorchLoad}; obraz bez wag, digest \cite{OCIImageSpec}}
+\subsection{Kiedy nowa kopia zaczyna obsługiwać ruch}
 
-\subsection{Strategie wysokiej dostępności i testowanie odporności}
-\dopisac{zimna, ciepła i gorąca rezerwa; koszt gotowości a czas odtworzenia \cite{Beyer2016}; wstrzykiwanie
-awarii i chaos engineering \cite{Basiri2016}; ciągłe dostarczanie \cite{Humble2010}}
+Po usunięciu poda kontroler ReplicaSet przywraca zadaną liczbę replik.
+Po zakończeniu procesu z~powodu przekroczenia limitu pamięci kubelet może
+uruchomić kontener ponownie w~tym samym podzie~\cite{K8sDeployment,K8sPodLifecycle,K8sResources}.
+Te dwa zdarzenia wymagają różnych sygnałów do uruchomienia rezerwy.
 
-\subsection{Podsumowanie stanu wiedzy}
-\dopisac{luka: mechanizmy Kubernetes odtwarzają kontener, nie stan modelu; brak pomiarów etapów przeniesienia
-modelu dla usług detekcji anomalii -- stąd cel pracy}
+Sonda \emph{readiness} sprawdza gotowość aplikacji. Zmiana stanu poda trafia
+do obiektu EndpointSlice, na podstawie którego kube-proxy aktualizuje reguły
+kierowania ruchu~\cite{K8sProbes,K8sEndpointSlices,K8sVirtualIPs}.
+W~pomiarach osobno rejestrowano zakończenie weryfikacji modelu,
+pojawienie się gotowej kopii w~EndpointSlice i~pierwsze udane żądanie
+klienta po przerwie.
+
+Wybór stopnia gotowości rezerwy wpływa na koszt utrzymania usługi
+\cite{Beyer2016}. W~tym projekcie oba pody gorącej rezerwy obsługiwały
+ruch równocześnie. Awaria jednej kopii mogła więc przerwać część żądań
+nawet wtedy, gdy druga pozostawała dostępna.

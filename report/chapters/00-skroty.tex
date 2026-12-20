@@ -1,19 +1,29 @@
 \section*{Wykaz skrótów i oznaczeń}
+\phantomsection
 \addcontentsline{toc}{section}{Wykaz skrótów i oznaczeń}
 
-\begin{tabular}{p{3.2cm}p{11.5cm}}
-AE & autoenkoder (ang. \emph{autoencoder}) \\
-A, B & kontener podstawowy (uczy lub wczytuje model i obsługuje ruch) oraz zapasowy \\
-API & interfejs programistyczny (ang. \emph{Application Programming Interface}) \\
-canary & zestaw rekordów kontrolnych z oczekiwanymi wynikami, zapisany w migawce \\
-CI/CD & ciągła integracja i ciągłe dostarczanie (ang. \emph{Continuous Integration / Continuous Delivery}) \\
-CRIU & narzędzie do zrzutu i odtwarzania stanu procesu (ang. \emph{Checkpoint/Restore In Userspace}) \\
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lL{0.72\linewidth}@{}}
+\toprule
+Oznaczenie & Znaczenie \\
+\midrule
+A, B & pod podstawowy i~pod zapasowy, każdy z~jednym kontenerem usługi \\
+S1, S2, S3 & zimna (\emph{cold}), ciepła (\emph{warm}) i~gorąca (\emph{hot}) rezerwa \\
+F1, F3, F-SHA, F5 & identyfikatory prób awarii (tab.~\ref{tab:awarie}) \\
+$s(x)$, $\tau$ & błąd rekonstrukcji rekordu i~próg anomalii \\
+$n$ & liczba powtórzeń w~serii \\
+\midrule
+CPU & procesor (ang. \emph{Central Processing Unit}) \\
+API & interfejs programistyczny aplikacji \\
+CRIU & narzędzie do zapisu i~odtwarzania stanu procesu (ang. \emph{Checkpoint/Restore In Userspace}) \\
 FTP & protokół przesyłania plików (ang. \emph{File Transfer Protocol}) \\
-kind & narzędzie uruchamiające klaster Kubernetes w kontenerach (ang. \emph{Kubernetes IN Docker}) \\
-OOM & brak pamięci (ang. \emph{Out Of Memory}) \\
-PVC & żądanie trwałego wolumenu w Kubernetes (ang. \emph{PersistentVolumeClaim}) \\
-RBAC & kontrola dostępu oparta na rolach (ang. \emph{Role-Based Access Control}) \\
-SHA-256 & funkcja skrótu kryptograficznego używana do sprawdzania integralności plików \\
-S1--S3 & strategie odtwarzania: cold, warm, hot \\
-F1, F3, F-SHA, F5 & symulowane awarie (rozdział \ref{sec:metodyka}) \\
-\end{tabular}
+HTTP & protokół komunikacji klienta z~usługą (ang. \emph{Hypertext Transfer Protocol}) \\
+kind & narzędzie do uruchamiania klastra Kubernetes w~kontenerach Docker \\
+OOM & wyczerpanie dostępnej pamięci (ang. \emph{Out Of Memory}) \\
+TCP & protokół transportowy użyty do połączeń z~usługą (ang. \emph{Transmission Control Protocol}) \\
+RSS & pamięć rezydentna procesu (ang. \emph{Resident Set Size}) \\
+SHA-256 & funkcja skrótu użyta do kontroli integralności plików \\
+\midrule
+kB, MB & jednostki rozmiaru plików, odpowiednio $10^3$ i~$10^6$ bajtów \\
+MiB, GiB & jednostki pamięci, odpowiednio $2^{20}$ i~$2^{30}$ bajtów \\
+\bottomrule
+\end{tabular*}\par

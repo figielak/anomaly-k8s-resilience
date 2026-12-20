@@ -1,22 +1,51 @@
 \section{Metodyka badań}
 \label{sec:metodyka}
 
-\subsection{Pytania badawcze i hipotezy}
-\dopisac{RQ1--RQ4 i hipotezy H1--H4 (z CLAUDE.md, sekcja 2), sformułowane w formie bezosobowej}
+\subsection{Hipotezy}
 
-\subsection{Przebieg pojedynczego eksperymentu}
-\dopisac{reset strategii, sprawdzenie stanu wyjściowego, prober co 100 ms, watcher, wstrzyknięcie po 10 s, zebranie
-zdarzeń, jeden zegar monotoniczny -- materiał: docs/07-pomiary.md}
+\begin{description}[leftmargin=1.25cm,labelwidth=0.9cm,nosep]
+	\item[H1] Po usunięciu A zimna rezerwa skróci medianę przestoju co najmniej
+	dziesięciokrotnie względem ponownego uczenia.
+	\item[H2] W~zimnej rezerwie start środowiska zajmie większość przestoju.
+	\item[H3] Ciepła rezerwa przejmie ruch po 1--2~s od wykrycia awarii.
+	W~gorącej rezerwie mediana przestoju będzie bliska zeru.
+	\item[H4] Usługa odrzuci uszkodzoną migawkę przed przyjęciem ruchu,
+	a~błędne rekordy wejściowe bez restartu.
+\end{description}
 
-\subsection{Katalog awarii}
-\dopisac{tabela awarii z kolumnami: identyfikator, awaria, sposób wywołania, watchdog, oczekiwana reakcja,
-strategie (label tab:awarie) -- materiał: docs/08-awarie.md}
+\subsection{Przebieg i~pomiar przestoju}
 
-\subsection{Miary}
-\dopisac{przestój = najdłuższy ciąg nieudanych żądań; etapy przestoju; rozmiary; zużycie RAM/CPU; równoważność
-modelu w A i B; liczba powtórzeń; odrzucone powtórzenia (results/rejected.csv)}
+Przed każdą z~82 prób ponawiano wdrożenie i~przez 5~s
+sprawdzano stan początkowy. W~ciepłej rezerwie B musiał działać bez modelu.
 
-\subsection{Ograniczenia metody}
-\dopisac{kind to nie środowisko produkcyjne; FTP bez szyfrowania (produkcyjnie SFTP lub magazyn obiektowy);
-niezrównoważenie i krytyka CIC-IoT2023; determinizm PyTorch na CPU; zależność czasu uczenia od sprzętu; F3 bada
-limit kontenera, nie brak pamięci węzła}
+\begin{table}[htbp]
+	\centering
+	\caption{Liczba prób według wariantu. Kreska oznacza brak pomiaru.}
+	\label{tab:awarie}
+	\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lL{0.42\linewidth}rrrr@{}}
+		\toprule
+		ID & Sposób wywołania & Uczenie & Zimna & Ciepła & Gorąca \\
+		\midrule
+		F1 & usunięcie poda A przez \kod{kubectl} & 5 & 10 & 11 & 10 \\
+		F3 & alokacja 1~GiB przy limicie 512~MiB & -- & 10 & 11 & 10 \\
+		F-SHA & zmiana bajtu w~\kod{model.pt}, potem F1 & -- & 5 & 6 & -- \\
+		F5 & 10 błędnych żądań/s przez 30~s & -- & -- & 4 & -- \\
+		\midrule
+		& \textbf{Razem} & \textbf{5} & \textbf{25} & \textbf{32} & \textbf{20} \\
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+Przez 60~s sonda wysyłała na \kod{/predict} poprawne rekordy, każdy
+w~nowym połączeniu TCP. Po 10~s wywoływano awarię~\cite{Basiri2016}.
+Odstęp między żądaniami wynosił 100~ms, a~limit oczekiwania na odpowiedź
+500~ms. Za sukces uznawano HTTP~200.
+
+\textbf{Przestój} mierzono od wysłania pierwszego nieudanego żądania
+do wysłania kolejnego udanego. Dla każdej próby wybierano najdłuższy
+taki przedział. Wynik 0~s oznaczał brak zaobserwowanych błędów.
+Sonda mogła pominąć awarię trwającą krócej niż odstęp między żądaniami.
+
+Pody, kontroler i~sonda korzystały ze wspólnego zegara monotonicznego.
+Dla każdego etapu obliczano medianę czasów z~poszczególnych prób.

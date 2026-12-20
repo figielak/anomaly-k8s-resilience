@@ -3,12 +3,16 @@
 %%% Kompilacja z katalogu głównego repozytorium: make report
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\documentclass[12pt,twoside,openright]{article}
+\documentclass[12pt,oneside]{article}  % raport wysyłany jako PDF: bez pustych stron
 
 \usepackage{weiiszablon}
 \usepackage{booktabs}
-\usepackage{multirow}
 \usepackage{array}
+\hypersetup{hidelinks}
+\AtBeginEnvironment{table}{\linespread{1.15}\selectfont}
+\AtBeginEnvironment{thebibliography}{\linespread{1.22}\selectfont}
+\setlength{\textfloatsep}{14pt}
+\setlength{\intextsep}{14pt}
 % kolumna o zadanej szerokości wyrównana do lewej (wąskie kolumny tabel bez justowania)
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
@@ -21,11 +25,16 @@
 \expandafter\def\csname kindOfNo:5\endcsname{Project}
 \newcommand{\rodzajPracyNo}{5}
 
-% znacznik miejsc do uzupełnienia; przed oddaniem: grep -n dopisac chapters/*.tex
-\newcommand{\dopisac}[1]{\textcolor{red}{[DO NAPISANIA: #1]}}
+\author{Krystian Figiela, Sebastian Kraska}
+\studentID{184216, 184242}
 
-\author{Imię Nazwisko, Imię Nazwisko}
-\studentID{XX-??????, XX-??????}
+% Dostosowanie podpisów w obu streszczeniach do pracy zespołowej.
+\makeatletter
+\patchcmd{\makesummary}{Autor: \@author, nr albumu: \@studentID}
+  {Autorzy: \@author, numery albumów: \@studentID}{}{}
+\patchcmd{\makesummary}{Author: \@author, Student's ID: \@studentID}
+  {Authors: \@author, student IDs: \@studentID}{}{}
+\makeatother
 
 \title{Analiza i opracowanie mechanizmów automatyzacji wdrażania, skalowania i~odtwarzania usług detekcji anomalii w~sieciach komputerowych}
 \titleEN{Analysis and development of mechanisms for automated deployment, scaling and recovery of anomaly detection services in computer networks}
@@ -33,8 +42,20 @@
 \supervisor{dr inż. Marek Bolanowski}
 \supervisorEN{Marek Bolanowski, PhD, Eng.}
 
-\abstract{\dopisac{streszczenie po polsku, do 10 wierszy: problem, metoda (Kubernetes, migawka modelu PyTorch przez FTP, strategie cold/warm/hot, watchdogi), najważniejsze liczby, wniosek}}
-\abstractEN{\dopisac{abstract in English}}
+\abstract{W~82 próbach w~klastrze Kubernetes oceniono odtwarzanie usługi detekcji anomalii
+z~migawki autoenkodera PyTorch (146~kB). Po usunięciu poda mediana przestoju wyniosła
+13,70~s przy ponownym uczeniu, 4,75~s przy zimnej rezerwie, 1,00~s przy ciepłej
+i~0~s przy gorącej. W~gorącej rezerwie odnotowano jeden błąd na 6\,010 żądań,
+a~procesy usługi zajmowały łącznie o~15~MiB więcej niż w~ciepłej.
+W~11 próbach z~uszkodzonym plikiem wag przywrócono poprzednią wersję modelu.
+W~dwóch testach po 431\,629 rekordów przeniesienie modelu nie zmieniło żadnej decyzji.}
+\abstractEN{We ran 82 fault injection trials in Kubernetes to evaluate recovery of a network
+anomaly detection service from a 146~kB PyTorch autoencoder snapshot. After pod deletion,
+median downtime was 13.70~s with retraining, 4.75~s with cold standby, 1.00~s with warm
+standby and 0~s with hot standby. With hot standby, one of 6,010 requests failed and combined
+service process RSS was 15~MiB higher than with warm standby. All 11 trials with corrupted
+weights recovered the previous model version. Transferring the model preserved every decision
+in two tests of 431,629 records each.}
 
 \keywords{Kubernetes, detekcja anomalii, autoenkoder, odtwarzanie usług, migawka modelu}
 \keywordsEN{Kubernetes, anomaly detection, autoencoder, service recovery, model snapshot}
@@ -42,10 +63,10 @@
 \begin{document}
 
 \maketitle
-\cleardoublepage
+\clearpage
 
 \tableofcontents
-\cleardoublepage
+\clearpage
 
 \input{chapters/00-skroty}
 \input{chapters/01-wstep}
@@ -56,13 +77,18 @@
 \input{chapters/06-podsumowanie}
 \input{chapters/07-zalaczniki}
 
-\cleardoublepage  % literatura od strony nieparzystej; wpis w spisie treści na właściwej stronie
+\clearpage  % wpis w spisie treści na właściwej stronie
+\phantomsection
 \addcontentsline{toc}{section}{Literatura}
 \bibliographystyle{unsrt}  % kolejność pozycji zgodna z kolejnością cytowania
 \renewcommand{\refname}{Literatura}
 \bibliography{bib/literatura}
 
 \clearpage
+% Dopasowanie pól streszczeń do kolumny o szerokości 15 cm w szablonie.
+\begingroup
+\setlength{\textwidth}{15cm}
 \makesummary
+\endgroup
 
 \end{document}

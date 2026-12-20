@@ -1,6 +1,61 @@
 \section*{Załączniki}
+\phantomsection
 \addcontentsline{toc}{section}{Załączniki}
 
-\dopisac{instrukcja uruchomienia od zera (make cluster data env-image ftp-image ftp controller-image train
-deploy-warm experiment); struktura repozytorium; adres repozytorium GitHub; wybrane fragmenty kodu (listingi
-10 pkt): wczytanie i weryfikacja migawki, decyzja kontrolera przełączenia}
+\subsection*{A. Odtworzenie wyników}
+
+\noindent\url{https://github.com/figielak/anomaly-k8s-resilience}
+
+W~repozytorium zapisano żądania sondy (\kod{.csv}), zdarzenia (\kod{.jsonl}) i~konfiguracje
+prób (\kod{.meta.json}) w~katalogu \kod{results/raw/}. Poniższe polecenia
+odtwarzają wykresy i~raport z~zapisanych pomiarów. Wymagają uv, Make,
+TeX Live i~latexmk.
+
+\begin{lstlisting}[language=bash,numbers=none]
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install -r analysis/requirements.txt
+make plots report
+\end{lstlisting}
+
+Do powtórzenia eksperymentu w~lokalnym klastrze potrzebne są dodatkowo
+Docker, kind i~kubectl. Polecenie \kod{make verify} porównuje wyniki A i~B,
+a~ostatnie dwa polecenia wykonują i~podsumowują serię F1.
+
+\begin{lstlisting}[language=bash,numbers=none]
+uv pip install -r data/requirements.txt
+./data/download.sh && python data/prepare.py
+make cluster
+make ftp-image ftp
+make env-image controller-image
+make train
+make verify
+make experiment STRATEGY=warm FAULT=F1 N=10
+make stages FAULT=F1
+\end{lstlisting}
+
+\subsection*{B. Weryfikacja migawki}
+\renewcommand{\thelstlisting}{B.\arabic{lstlisting}}
+
+W~listingu~\ref{lst:load} pominięto pomiary czasu i~część obsługi błędów
+z~\kod{model/snapshot.py}. Usługa podmienia model dopiero po powrocie
+z~funkcji \kod{load} i~sprawdzeniu listy cech.
+
+\begin{lstlisting}[language=Python,caption={Weryfikacja i~wczytanie migawki (fragment)},label={lst:load}]
+def load(directory: Path) -> Snapshot:
+    verify_sums(directory)
+    meta, params, threshold, canary = (
+        _read_json(directory / f)
+        for f in ("meta.json", "preprocess.json", "threshold.json", "canary.json"))
+    check_compat(meta, params, canary)
+    model = ae.build(meta["arch"])
+    try:
+        state = torch.load(directory / "model.pt",
+                           map_location="cpu", weights_only=True)
+        model.load_state_dict(state, strict=True)
+    except Exception as e:
+        raise SnapshotError("weights", str(e)) from e
+    model.eval()
+    snap = Snapshot(model, params, float(threshold["value"]), meta, canary)
+    check_canary(snap)
+    return snap
+\end{lstlisting}
