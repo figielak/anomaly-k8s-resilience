@@ -76,7 +76,7 @@ Pamięć procesu usługi i zużycie według Kubernetes (`kubectl top`), bez ruch
 | Strategia | Co działa przed awarią | Pamięć razem (`VmRSS`) |
 |---|---|---|
 | cold | A | 258 MiB |
-| zero | A po uczeniu | 427 MiB (w trakcie uczenia do 1 290 MiB) |
+| ponowne uczenie (`make train`) | A po uczeniu | 427 MiB (w trakcie uczenia do 1 290 MiB) |
 | warm | A + pusty B | 501 MiB |
 | hot | A + B z modelem | 516 MiB |
 
@@ -89,8 +89,8 @@ mniejszy od pełnej kopii. Przy bezczynności każdy kontener zużywa ok. 5 mili
 `kubectl top` pokazuje mniej niż `VmRSS`, mniej więcej tyle co `RssAnon`. Strony bibliotek z obrazu są wspólne dla
 kontenerów na węźle i Kubernetes nie zawsze dolicza je do danego kontenera.
 
-Strategia zero, mimo jednej kopii, nie jest najtańsza: A po uczeniu zajmuje 427 MiB, a w trakcie uczenia chwilowo
-do 1 290 MiB. Dlatego A w tej strategii ma limit 2 GiB zamiast 512 MiB ([04-usluga.md](04-usluga.md)).
+Odtwarzanie przez ponowne uczenie, mimo jednej kopii, nie jest najtańsze: A po uczeniu zajmuje 427 MiB, a w trakcie uczenia chwilowo
+do 1 290 MiB. Dlatego A, który uczy, ma limit 2 GiB zamiast 512 MiB ([04-usluga.md](04-usluga.md)).
 
 ## Procedura
 
@@ -198,15 +198,15 @@ samo co przed nim: obejmuje wagi, skalowanie danych i próg naraz. Pełne porów
 | | przerwane wysyłanie | – | katalog `.tmp-…` | czytelnicy go nie widzą; usuwany przy kolejnej publikacji | test |
 | | ta sama wersja już istnieje | serwer FTP | `exists` | publikacja odrzucona, stara wersja bez zmian | test |
 | wykrycie awarii A | pod A usunięty | failover-controller | `a_deleted` | od razu polecenie dla B | F1 |
-| | A niegotowy (brak pamięci, zawieszenie) | sonda readiness, failover-controller | `a_not_ready` | polecenie dla B po 1 s | F3, F4 |
-| | węzeł A nie działa | kontroler węzłów, failover-controller | `a_node_not_ready` | polecenie dla B, ale dopiero po ok. 44 s | F6 |
+| | A niegotowy (np. brak pamięci) | sonda readiness, failover-controller | `a_not_ready` | polecenie dla B po 1 s | F3 |
+| | węzeł A nie działa | kontroler węzłów, failover-controller | `a_node_not_ready` | polecenie dla B, gdy Kubernetes oznaczy węzeł jako `NotReady` (po ok. 40–50 s) | – |
 | | failover-controller przestał działać | sonda liveness controllera | restart | Kubernetes restartuje controller | – |
 | wybór B | nie ma poda B | failover-controller | `no_standby` | ponawianie | test |
 | | B ma już model | failover-controller | `standby_already_ready` | nic do zrobienia | test |
-| pobranie | FTP niedostępny | B (klient FTP) | `connect`, `load_failed` | B niegotowy; controller ponawia co 1, 2, 4… do 10 s | F-FTP |
+| pobranie | FTP niedostępny | B (klient FTP) | `connect`, `load_failed` | B niegotowy; controller ponawia co 1, 2, 4… do 10 s | test |
 | | brak wersji na serwerze | B | `not_found` | wersja z `LATEST`: B próbuje starszej; wersja podana wprost: błąd bez zamiany na inną | test |
 | sprawdzenie | uszkodzony plik | B | `sha` | odrzucenie, wczytanie poprzedniej wersji | F-SHA |
-| | migawka z innego środowiska | B | `version` | odrzucenie, wczytanie poprzedniej wersji | F-VER |
+| | migawka z innego środowiska | B | `version` | odrzucenie, wczytanie poprzedniej wersji | test |
 | | wagi nie pasują do sieci | B | `weights` | odrzucenie, wczytanie poprzedniej wersji | – |
 | | model liczy inaczej niż w A | B | `canary` | odrzucenie, wczytanie poprzedniej wersji | test |
 | | żadna wersja nie przechodzi | B | `load_failed` | B niegotowy; controller ponawia | test |

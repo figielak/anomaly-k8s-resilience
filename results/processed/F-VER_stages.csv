@@ -1,6 +1,0 @@
-file,strategy,rep,downtime,first_fail,first_ok,no_endpoints,endpoints_back,detected,b_ready,a_scheduled,a_started,a_model_ready,a_load_ms,a_train_s,victim_not_ready,victim_restart,restart_reason,rejected,loaded_version,load_failures,start_retries,bad_alarm,sim_422
-F-VER_warm_r01.csv,warm,1,2.2,0.693,2.893,0.603,1.876,0.588,0.94,1.641,5.007,4.838,35.753,,0.837,,,version:ae-v17 version:ae-v17,ae-v16,0,,,
-F-VER_warm_r02.csv,warm,2,1.1,0.7,1.8,0.662,1.039,0.651,0.923,1.734,5.114,4.918,38.547,,0.936,,,version:ae-v17 version:ae-v17,ae-v16,0,,,
-F-VER_warm_r03.csv,warm,3,1.0,0.707,1.707,0.617,0.976,0.605,0.924,1.923,5.265,5.084,36.813,,0.972,,,version:ae-v17 version:ae-v17,ae-v16,0,,,
-F-VER_warm_r04.csv,warm,4,0.9,0.804,1.704,0.633,1.372,0.613,0.766,1.902,5.251,5.047,36.226,,1.336,,,version:ae-v17 version:ae-v17,ae-v16,0,,,
-F-VER_warm_r05.csv,warm,5,2.2,0.698,2.898,0.603,1.708,0.592,0.75,1.765,5.112,5.032,36.977,,1.671,,,version:ae-v17 version:ae-v17,ae-v16,0,,,

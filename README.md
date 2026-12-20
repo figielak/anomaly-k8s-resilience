@@ -29,7 +29,7 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | `model-store/` | serwer FTP z migawkami (obraz) |
 | `service/` | usługa FastAPI: wczytanie migawki z FTP, trening w kontenerze A, watchdogi |
 | `controller/` | failover-controller: watchdog, który po awarii A każe B wczytać migawkę (obraz, RBAC) |
-| `deploy/` | manifesty Kubernetes (Kustomize): `model-store/`, część wspólna usługi, strategie `overlays/{zero,cold,warm,hot}` |
+| `deploy/` | manifesty Kubernetes (Kustomize): `model-store/`, część wspólna usługi, strategie `overlays/{cold,warm,hot}`, uczenie `overlays/train` |
 | `experiments/` | prober, watcher, symulator ruchu, skrypty awarii |
 | `results/` | surowe pomiary, dane przetworzone, wykresy |
 | `analysis/` | liczenie metryk i generowanie wykresów |
@@ -47,16 +47,12 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | Magazyn migawek: serwer FTP w klastrze, przesył między podami na różnych węzłach | publikacja 37 ms, pobranie 14 ms |
 | Obraz środowiska `ad-env` (Python 3.12 + PyTorch CPU + kod, bez wag) | 414 MB, start pustego kontenera 2,7 s |
 | Usługa: A uczy i publikuje migawkę, B wczytuje ją na polecenie bez restartu | A gotowy po 12 s, B wczytuje model w 170 ms |
-| Strategie zero/cold/warm/hot, failover-controller | wdrażane jednym poleceniem |
-| Usunięcie poda A, mediany (n = 5/10/11/10) | zero 13,7 s, cold 4,75 s, warm 1,0 s, hot 0 s |
+| Strategie cold/warm/hot, failover-controller | wdrażane jednym poleceniem |
+| Usunięcie poda A, mediany (n = 10/11/10) | cold 4,75 s, warm 1,0 s, hot 0 s; z ponownym uczeniem 13,7 s (n = 5) |
 | Równoważność A i B na 431 629 rekordach | 0 różnych decyzji, wyniki identyczne co do bitu |
 | Brak pamięci (F3), mediany cold/warm/hot | 4,0 s, 2,8 s, 0,25 s; zawsze `OOMKilled` |
-| Zawieszenie procesu (F4), mediany cold/warm/hot | 21,1 s, 4,0 s, 0,6 s; restart przez sondę liveness |
 | Uszkodzona migawka (F-SHA) | zawsze odrzucona przez SHA-256, wczytana poprzednia wersja |
 | Błędne dane (F5) | 422 i alarm, bez restartu i bez przełączenia, 0 nieudanych poprawnych żądań |
-| Niezgodna wersja (F-VER) | zawsze odrzucona przez porównanie wersji, wczytana poprzednia |
-| Niedostępny magazyn FTP (F-FTP), warm | 34,3 s: B ponawia pobieranie, wraca po powrocie FTP |
-| Awaria węzła (F6), warm | 45,6 s, z czego ~44 s to wykrycie awarii węzła przez Kubernetes |
 | Przeniesienie modelu A → B krok po kroku (warm) | model w B po 0,40 s, ruch wraca po ok. 1,2 s; 10 warunków zgodności |
 | Poziomy przenoszenia: obraz / uczenie / migawka / zrzut procesu | 414 MB / dane 389 MB / **146 KB** / ok. 169 MiB (szacunek CRIU) |
 | Koszt gotowości (pamięć procesu) | pusty B 243 MiB, B z modelem 258 MiB: warm 501 MiB, czyli ok. 97% hot (516 MiB) |
@@ -85,12 +81,12 @@ make ftp-e2e                                    # publikacja na jednym węźle, 
 make env-image                                  # obraz środowiska (bez wag) → rejestr, digest → deploy/base
 make env-size env-smoke                         # rozmiar obrazu z klastra; start pustego kontenera B
 make controller-image                          # obraz failover-controllera → rejestr, digest → controller/
-make train                                      # A uczy się w klastrze i publikuje migawkę na FTP (strategia zero)
-make deploy-warm                                # A z migawką, pusty B, failover-controller (też: zero, cold, hot)
+make train                                      # A uczy się w klastrze i publikuje migawkę na FTP
+make deploy-warm                                # A z migawką, pusty B, failover-controller (też: cold, hot)
 make status                                     # pody, kto jest w Service, zdarzenia controllera
 make verify                                     # cały zbiór testowy przez A i B: identyczne decyzje?
 make experiment STRATEGY=warm FAULT=F1 N=10     # seria awarii → results/raw/
-make stages FAULT=F1                            # przestój i jego etapy, mediany dla strategii (też F3, F4, F-SHA, F5…)
+make stages FAULT=F1                            # przestój i jego etapy, mediany dla strategii (też F3, F-SHA, F5)
 make report                                     # raport LaTeX → report/main.pdf (szablon WEiI)
 curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' -d @experiments/record_benign.json
 ```

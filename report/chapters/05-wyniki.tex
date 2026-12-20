@@ -51,7 +51,7 @@ zwiększał pamięć procesu jedynie o~około 15~MiB. Kontener B bez modelu zajm
 kontener z~modelem, ponieważ większość przypadała na zaimportowaną bibliotekę PyTorch. Kubernetes (\kod{kubectl
 top}) wskazywał wartości zbliżone do pamięci anonimowej. Strony bibliotek współdzielone z~obrazem nie były w~całości
 przypisywane do kontenera. W~stanie bezczynności każdy kontener zużywał około 5 milirdzeni procesora. Kontener A po
-uczeniu modelu (strategia zero) zajmował 427~MiB, a~w~trakcie uczenia chwilowo do 1290~MiB.
+uczeniu modelu (odtworzenie z~ponownym uczeniem) zajmował 427~MiB, a~w~trakcie uczenia chwilowo do 1290~MiB.
 
 \begin{table}[htbp]
 	\centering
@@ -76,14 +76,13 @@ uczeniu modelu (strategia zero) zajmował 427~MiB, a~w~trakcie uczenia chwilowo 
 \dopisac{431 629 rekordów, 0 różnych decyzji, wyniki identyczne co do bitu (EQ\_r01, EQ\_r02)}
 
 \subsection{Odtworzenie po usunięciu kontenera}
-\dopisac{F1 dla S0--S3: tabela median, wykres Gantta etapów, dostępność w czasie; odpowiedzi na RQ1 i RQ2}
+\dopisac{F1 dla S1--S3 i ponownego uczenia (odniesienie): tabela median, wykres Gantta etapów, dostępność w czasie; odpowiedzi na RQ1 i RQ2}
 
-\subsection{Awarie zasobów, procesu i węzła}
-\dopisac{F3, F4, F6 dla cold, warm, hot: tabela i wykres pudełkowy przestoju; który watchdog wykrył awarię}
+\subsection{Brak pamięci}
+\dopisac{F3 dla cold, warm, hot: tabela i wykres pudełkowy przestoju; OOM killer, restart w miejscu}
 
-\subsection{Awarie migawki i magazynu}
-\dopisac{F-SHA, F-VER, F-FTP: odrzucenie, powrót do poprzedniej wersji, ponawianie; uszkodzony model nie obsłużył
-ruchu}
+\subsection{Uszkodzona migawka}
+\dopisac{F-SHA: odrzucenie przez SHA-256, powrót do poprzedniej wersji; uszkodzony model nie obsłużył ruchu}
 
 \subsection{Błędne dane wejściowe}
 \dopisac{F5: 422 i alarm bez restartu i bez przełączenia; dlaczego przeniesienie nie pomaga}
@@ -99,7 +98,7 @@ ruchu}
 		\toprule
 		Strategia & Działające przed awarią & Pamięć (\kod{VmRSS}) [MiB] & Przestój [s] \\
 		\midrule
-		zero & A po uczeniu & 427\textsuperscript{a} & 13,7 \\
+		ponowne uczenie & A po uczeniu & 427\textsuperscript{a} & 13,7 \\
 		cold & A & 258 & 4,75 \\
 		warm & A + B bez modelu & 501 & 1,0 \\
 		hot & A + B z~modelem & 516 & 0 \\
@@ -114,4 +113,4 @@ Ciepła rezerwa zużywała około 97\% pamięci rezerwy gorącej, przy przestoju
 (tab.~\ref{tab:koszt-gotowosci}). Przy badanym modelu, którego wagi zajmowały 32~KB, pusty kontener B nie był więc
 istotnie tańszy od pełnej kopii. Oszczędność ciepłej rezerwy rosłaby wraz z~rozmiarem modelu.
 
-\dopisac{zestawienie S0--S3: zasoby utrzymywane w gotowości vs mediana przestoju; odpowiedź na RQ3}
+\dopisac{zestawienie S1--S3 i ponownego uczenia: zasoby utrzymywane w gotowości vs mediana przestoju; odpowiedź na RQ3}

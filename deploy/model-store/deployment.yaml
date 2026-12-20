@@ -18,7 +18,7 @@ spec:
         app: model-store
     spec:
       # On the control-plane node, not on a worker: the volume lives on the pod's node, and
-      # F6 (stopping a worker) must take down the AE pods, not the snapshot store.
+      # a failed worker must take down the AE pods, not the snapshot store.
       nodeSelector:
         node-role.kubernetes.io/control-plane: ""
       tolerations:

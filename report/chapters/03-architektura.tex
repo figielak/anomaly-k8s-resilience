@@ -103,11 +103,11 @@ przez model uszkodzony lub niezgodny.
 		Krok & Problem & Wykrywa & Reakcja & Zbadano \\
 		\midrule
 		wykrycie & usunięcie poda A & kontroler & polecenie dla B od razu & F1 \\
-		& A niegotowy & sonda, kontroler & polecenie dla B po 1~s & F3, F4 \\
-		& awaria węzła A & kontroler węzłów & polecenie dla B po ok. 44~s & F6 \\
-		pobranie & FTP niedostępny & klient FTP w~B & B niegotowy, ponawianie co 1--10~s & F-FTP \\
+		& A niegotowy & sonda, kontroler & polecenie dla B po 1~s & F3 \\
+		& awaria węzła A & kontroler węzłów & polecenie dla B po oznaczeniu węzła jako \kod{NotReady} & -- \\
+		pobranie & FTP niedostępny & klient FTP w~B & B niegotowy, ponawianie co 1--10~s & test \\
 		weryfikacja & uszkodzony plik & SHA-256 & odrzucenie, poprzednia wersja & F-SHA \\
-		& inne środowisko & porównanie wersji & odrzucenie, poprzednia wersja & F-VER \\
+		& inne środowisko & porównanie wersji & odrzucenie, poprzednia wersja & test \\
 		& inne wyniki modelu & rekordy kontrolne & odrzucenie, poprzednia wersja & test \\
 		& brak poprawnej wersji & B & B niegotowy, ponawianie & test \\
 		wejście do ruchu & okres sondy 1~s & kubelet & opóźnienie do 1~s & F1 \\
@@ -120,13 +120,14 @@ przez model uszkodzony lub niezgodny.
 \subsection{Strategie odtwarzania}
 \label{sec:strategie}
 
-Przygotowano cztery strategie odtwarzania usługi: ponowne uczenie (zero), zimną rezerwę (cold), ciepłą rezerwę
-(warm) i~gorącą rezerwę (hot). We wszystkich przenoszono ten sam stan wyuczonego modelu tą samą procedurą wczytania
+Przygotowano trzy strategie odtwarzania usługi: zimną rezerwę (cold), ciepłą rezerwę (warm) i~gorącą rezerwę
+(hot). We wszystkich przenoszono ten sam stan wyuczonego modelu tą samą procedurą wczytania
 migawki. Strategie różniły się momentem, w~którym model trafiał do kontenera obsługującego ruch
 (tab.~\ref{tab:moment-przeniesienia}). Wczesne przeniesienie skracało czas odtworzenia, ale podnosiło koszt
 utrzymania gotowości. W~strategii zimnej po awarii należało uruchomić środowisko i~przenieść model. W~ciepłej
 pozostawało już tylko przeniesienie modelu. W~gorącej wystarczało przestać kierować ruch do uszkodzonej kopii.
-Strategia zero stanowiła punkt odniesienia: odtworzenie bez migawki, z~ponownym uczeniem.
+Punktem odniesienia było odtworzenie bez migawki, z~ponownym uczeniem modelu w~nowym kontenerze. Nie traktowano go
+jako osobnej strategii, a~jedynie zmierzono jego czas, aby określić, ile oszczędza przeniesienie migawki.
 
 \begin{table}[htbp]
 	\centering
@@ -137,7 +138,6 @@ Strategia zero stanowiła punkt odniesienia: odtworzenie bez migawki, z~ponownym
 		\toprule
 		Strategia & Moment, w~którym model trafia do kontenera & Przeniesienie po awarii kontenera A \\
 		\midrule
-		zero & nigdy, nowy kontener uczy model od nowa & brak (punkt odniesienia) \\
 		cold & przy starcie nowego kontenera, po awarii & tak, do nowo uruchamianego kontenera \\
 		warm & po awarii, na polecenie kontrolera, do działającego kontenera B bez modelu & tak, do kontenera
 		z~gotowym środowiskiem \\
@@ -150,7 +150,7 @@ Scenariusz wskazany w~zaleceniach prowadzącego, czyli przeniesienie wyuczonego 
 z~gotowym środowiskiem bez ponownego uczenia, odpowiadał bezpośrednio strategii ciepłej rezerwy. Dlatego tę
 strategię przyjęto jako główną.
 
-\dopisac{zero, cold, warm, hot -- tabela konfiguracji i kosztu gotowości; overlaye Kustomize \cite{Kustomize};
+\dopisac{cold, warm, hot -- tabela konfiguracji i kosztu gotowości; overlaye Kustomize \cite{Kustomize};
 reguła: ruchem steruje wyłącznie readiness -- materiał: docs/06-strategie.md}
 
 \subsection{Kontroler przełączenia}

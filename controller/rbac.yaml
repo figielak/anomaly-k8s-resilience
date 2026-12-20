@@ -32,7 +32,7 @@ subjects:
     name: failover-controller
     namespace: default
 ---
-# Nodes: cluster-scoped -> ClusterRole (read only). Needed to see that A's node is NotReady (F6).
+# Nodes: cluster-scoped -> ClusterRole (read only). Needed to see that A's node is NotReady (node failure).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

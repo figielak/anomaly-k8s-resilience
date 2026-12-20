@@ -5,7 +5,7 @@ REG     := localhost:5001
 GIT_SHA := $(shell git rev-parse --short HEAD)
 
 .PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke controller-image \
-        train deploy-zero deploy-cold deploy-warm deploy-hot undeploy status load-b \
+        train deploy-cold deploy-warm deploy-hot undeploy status load-b \
         experiment stages verify report report-clean \
         _check-images _check-controller-image _check-snapshot
 
@@ -117,10 +117,6 @@ _check-snapshot:    # cold/warm/hot load a snapshot: there must be one
 	@kubectl exec deploy/model-store -- test -s /srv/ftp/snapshots/LATEST \
 	  || { echo "no snapshot on the FTP model-store: run make train first"; exit 1; }
 
-deploy-zero: _check-images undeploy  ## S0: one copy, A trains at start (and after every failure)
-	kubectl apply -k deploy/overlays/zero
-	$(WAIT_A)
-
 deploy-cold: _check-images _check-snapshot undeploy  ## S1: one copy, A loads the snapshot at start
 	kubectl apply -k deploy/overlays/cold
 	$(WAIT_A)
@@ -138,8 +134,10 @@ deploy-hot: _check-images _check-snapshot undeploy  ## S3: A and B both load the
 	kubectl wait --for=condition=Ready pod -l app=ad,role=b --timeout=300s
 
 # Train in container A in the cluster (80/20, BENIGN only) and publish a new snapshot
-# version (ae-vN + LATEST): that is exactly strategy zero. Leaves S0 running.
-train: deploy-zero
+# version (ae-vN + LATEST). Leaves the trained A serving (one copy, no B).
+train: _check-images undeploy  ## A trains in the cluster and publishes a snapshot on FTP
+	kubectl apply -k deploy/overlays/train
+	$(WAIT_A)
 	@for i in $$(seq 30); do kubectl logs -l app=ad,role=a --tail=-1 | grep '"publish_done"' && break; sleep 1; done
 	@echo "LATEST on model-store: $$(kubectl exec deploy/model-store -- cat /srv/ftp/snapshots/LATEST)"
 

@@ -5,7 +5,7 @@ explicitly in the Kubernetes manifest (env), not hidden in code. The defaults ar
 only the fallback for local runs and tests.
 
 Roles (same image, different env):
-    A, strategy "zero"   TRAIN_ON_START=1  train from /data, publish snapshot, serve
+    A, make train        TRAIN_ON_START=1  train from /data, publish snapshot, serve
     A/cold/hot           LOAD_ON_START=1   fetch MODEL_URI at start, serve
     B in "warm"          LOAD_ON_START=0   no model, not ready, wait for POST /admin/load-model
 """

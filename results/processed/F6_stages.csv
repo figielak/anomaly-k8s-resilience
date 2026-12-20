@@ -1,4 +1,0 @@
-file,strategy,rep,downtime,first_fail,first_ok,no_endpoints,endpoints_back,detected,b_ready,a_scheduled,a_started,a_model_ready,a_load_ms,a_train_s,victim_not_ready,victim_restart,restart_reason,rejected,loaded_version,load_failures,start_retries,bad_alarm,sim_422
-F6_warm_r01.csv,warm,1,47.7,0.303,48.003,46.922,47.435,46.884,47.1,,,,,,46.911,,,,ae-v17,0,,,
-F6_warm_r02.csv,warm,2,45.6,0.221,45.821,44.472,45.551,44.434,44.803,,,,,,44.465,,,,ae-v17,0,,,
-F6_warm_r03.csv,warm,3,44.1,0.111,44.211,43.09,44.103,43.067,43.329,,,,,,43.082,,,,ae-v17,0,,,

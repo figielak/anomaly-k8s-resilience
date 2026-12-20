@@ -48,7 +48,7 @@ Celem pracy było opracowanie i~ocena mechanizmów automatycznego wdrażania i~o
 w~klastrze Kubernetes z~przeniesieniem stanu wyuczonego modelu PyTorch do kontenera z~gotowym środowiskiem, bez
 ponownego uczenia. Zakres pracy obejmował: przygotowanie danych i~usługi z~autoenkoderem, opracowanie formatu
 migawki modelu z~weryfikacją integralności, zgodności wersji i~poprawności wyników, uruchomienie magazynu migawek
-FTP, wdrożenie czterech strategii odtwarzania (ponowne uczenie, zimna, ciepła i~gorąca rezerwa) wraz
-z~kontrolerem przełączenia, opracowanie watchdogów i~symulowanych awarii (m.in. usunięcie kontenera, brak pamięci,
-zawieszenie procesu, awaria węzła, uszkodzona i~niezgodna migawka, niedostępność magazynu, błędne dane) oraz pomiar
-czasu przestoju, jego etapów i~kosztu utrzymania gotowości.
+FTP, wdrożenie trzech strategii odtwarzania (zimna, ciepła i~gorąca rezerwa) wraz z~kontrolerem przełączenia,
+opracowanie watchdogów i~czterech symulowanych awarii (usunięcie kontenera, brak pamięci, uszkodzona migawka,
+błędne dane) oraz pomiar czasu przestoju, jego etapów i~kosztu utrzymania gotowości w~porównaniu z~odtworzeniem
+przez ponowne uczenie.

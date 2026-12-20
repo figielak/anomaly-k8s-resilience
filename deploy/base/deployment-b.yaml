@@ -1,7 +1,7 @@
 # Container B: the same environment image, NO model. Alive but not ready until someone
 # (the failover-controller in strategy warm, or `make load-b`) calls POST /admin/load-model;
 # then it fetches the snapshot from FTP, verifies it (SHA-256, versions, canary) and becomes
-# Ready. Strategy hot loads it at start; zero and cold have no B (deploy/components/no-b).
+# Ready. Strategy hot loads it at start; train and cold have no B (deploy/components/no-b).
 apiVersion: apps/v1
 kind: Deployment
 metadata:

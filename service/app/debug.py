@@ -3,17 +3,14 @@
 Each endpoint reproduces one fault from the catalogue in a repeatable way:
 
   POST /debug/leak?mb=50         F3  allocate and keep memory -> OOMKilled at limits.memory
-  POST /debug/hang?seconds=N     F4  block the event loop -> NO HTTP answers at all
   POST /debug/hang-model?seconds=N
-                                 F4' hold the model lock -> HTTP answers, model does not
+                                     hold the model lock -> HTTP answers, model does not
   POST /debug/crash              F2  process exits with code 1 (alternative to kill 1)
 
-Why F4 and F4' differ: the server is a single uvicorn process with one asyncio
-event loop. `async def` endpoints (including /healthz) run ON the loop; plain `def`
-endpoints (/predict) run in a thread pool. A blocking time.sleep() inside an
-`async def` therefore freezes every endpoint (F4) - liveness times out by itself.
-Holding only the model lock leaves the loop free: /healthz would happily say 200,
-and only the application watchdog's self-test notices the model is dead (F4').
+/debug/hang-model is not a measured fault: it lets the tests show the application
+watchdog at work. Holding only the model lock leaves the HTTP server free, so a plain
+"is the process alive" check would say 200; only the canary self-test notices that the
+model is dead (readiness, then liveness fail).
 """
 
 from __future__ import annotations
@@ -42,13 +39,6 @@ def leak(mb: int = Query(50, ge=1, le=4096)) -> dict:
     held = sum(len(b) for b in _leaked) // MIB
     log.warning("debug/leak: +%d MiB, holding %d MiB", mb, held)
     return {"allocated_mb": mb, "held_mb": held}
-
-
-@router.post("/hang")
-async def hang(seconds: float = Query(3600.0, gt=0)) -> dict:
-    log.warning("debug/hang: blocking the event loop for %.0f s", seconds)
-    time.sleep(seconds)  # noqa: ASYNC251 - deliberately blocking: this IS the fault
-    return {"hung_s": seconds}
 
 
 @router.post("/hang-model", status_code=status.HTTP_202_ACCEPTED)

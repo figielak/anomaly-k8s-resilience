@@ -17,7 +17,7 @@ Każdy węzeł klastra to kontener Dockera.
 Konfiguracja: `cluster/kind-3nodes.yaml`, uruchomienie: `cluster/create.sh`.
 
 **Dlaczego kind:** cały klaster wielowęzłowy uruchamia się jednym poleceniem na dowolnym komputerze z Dockerem.
-Dwa workery są potrzebne, żeby rozmieścić dwie kopie usługi na różnych węzłach i zasymulować awarię węzła.
+Dwa workery są potrzebne, żeby rozmieścić dwie kopie usługi na różnych węzłach, tak żeby awaria jednego węzła nie zabrała obu.
 Lokalny rejestr sprawia, że węzeł naprawdę pobiera obraz, więc czas pobierania można zmierzyć.
 
 ## Migawka usługi

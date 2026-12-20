@@ -133,14 +133,12 @@ Przykład z klastra: kontener B wczytuje migawkę `ae-v2` opublikowaną przez A.
 | Endpoint | Awaria | Co się dzieje |
 |---|---|---|
 | `/debug/leak?mb=50` | brak pamięci | usługa zajmuje pamięć; po przekroczeniu limitu jądro zabija proces (`OOMKilled`) |
-| `/debug/hang` | pełne zawieszenie | serwer przestaje odpowiadać na wszystko, sonda liveness kończy się timeoutem |
 | `/debug/hang-model` | zawieszony model | serwer HTTP odpowiada, ale model nie; wykrywa to tylko samotest |
 | `/debug/crash` | awaria procesu | proces kończy się natychmiast z kodem 1 |
 
-Różnica między dwoma zawieszeniami wynika z budowy serwera. Usługa to jeden proces z jedną pętlą obsługi zdarzeń.
-Sondy działają na tej pętli, a ocena rekordów w osobnych wątkach. `/debug/hang` blokuje pętlę, więc nie odpowiadają
-nawet sondy. `/debug/hang-model` blokuje tylko dostęp do modelu, więc sondy Kubernetesa widzą zdrowy proces.
-Z tego samego powodu serwer działa w jednym procesie, a nie w kilku: drugi proces ukryłby zawieszenie pierwszego.
+Mierzona awaria to tylko brak pamięci (F3, [08-awarie.md](08-awarie.md)). `/debug/hang-model` służy testom
+samotestu: proces żyje i odpowiada, więc sprawdzenie „czy proces działa” by go nie wykryło, a samotest na rekordach
+kontrolnych tak. Serwer działa w jednym procesie, a nie w kilku: drugi proces ukryłby zawieszenie pierwszego.
 Usługę skaluje się liczbą podów.
 
 ## Obraz środowiska

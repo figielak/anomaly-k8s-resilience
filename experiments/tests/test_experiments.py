@@ -4,8 +4,6 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from experiments import run_experiment as rx
@@ -32,11 +30,10 @@ def pod(role, ready=True, started=True, deleting=False, app="ad", restarts=0):
 CTRL = pod("controller", app="failover-controller")
 
 
-@pytest.mark.parametrize("strategy", ["zero", "cold"])
-def test_one_copy_strategies(strategy):
-    assert rx.stable(strategy, [pod("a")])[0]
-    assert not rx.stable(strategy, [pod("a", ready=False)])[0]
-    assert not rx.stable(strategy, [pod("a"), pod("b")])[0]  # B left over
+def test_cold_is_one_copy():
+    assert rx.stable("cold", [pod("a")])[0]
+    assert not rx.stable("cold", [pod("a", ready=False)])[0]
+    assert not rx.stable("cold", [pod("a"), pod("b")])[0]  # B left over
 
 
 def test_hot_needs_both_ready():

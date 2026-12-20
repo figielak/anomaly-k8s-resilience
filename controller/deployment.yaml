@@ -16,7 +16,7 @@ spec:
       labels: {app: failover-controller}
     spec:
       serviceAccountName: failover-controller
-      # On the control-plane node, like model-store: stopping a worker (F6) must take down
+      # On the control-plane node, like model-store: a failed worker must take down
       # A, not the watchdog that is supposed to react to it.
       nodeSelector:
         node-role.kubernetes.io/control-plane: ""

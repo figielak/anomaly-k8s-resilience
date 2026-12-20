@@ -1,5 +1,5 @@
 # Common part of every strategy: A, B and the Service. Not deployed on its own -
-# deploy/overlays/{zero,cold,warm,hot} adapt it (make deploy-<strategy>).
+# deploy/overlays/{train,cold,warm,hot} adapt it (make train, make deploy-<strategy>).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

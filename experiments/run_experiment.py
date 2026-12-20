@@ -19,11 +19,7 @@ Existing files are never overwritten: numbering continues after the last repetit
 Faults (FAULTS below; each lists the strategies it applies to and its default duration):
     F1     delete pod A                                  kubectl delete pod --wait=false
     F3     no memory in A: allocate past limits.memory   POST /debug/leak in A -> OOMKilled
-    F4     A hangs: event loop blocked                   POST /debug/hang in A -> probes fail
-    F6     the node of A fails                           docker stop <node>; restore: docker start
     F-SHA  newest snapshot damaged, then F1              byte flipped in model.pt on the FTP store
-    F-VER  newest snapshot for another torch, then F1    meta.json torch_version + its SHA line
-    F-FTP  FTP store down, then F1; store back later     model-store scaled to 0, back after --store-down
     F5     bad input data for --bad-for s                experiments/simulator.py --mode bad
 Every fault is undone after the run (restore), also when the run fails.
 
@@ -42,7 +38,6 @@ import statistics
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -53,7 +48,9 @@ RAW = ROOT / "results" / "raw"
 sys.path.insert(0, str(ROOT))
 from analysis.metrics import compute
 
-STRATEGIES = ("zero", "cold", "warm", "hot")
+# Retraining after a failure (old strategy "zero") is no longer run: its F1 series from M6
+# (results/raw/F1_zero_*) stays as the reference for RQ1; `make train` deploys that setup.
+STRATEGIES = ("cold", "warm", "hot")
 PODS = "app in (ad,failover-controller)"
 
 
@@ -129,7 +126,7 @@ def stable(strategy: str, ps: list[dict]) -> tuple[bool, str]:
     c = [p for p in ps if role(p) == "failover-controller"]
     if len(a) != 1 or not ready(a[0]):
         return False, "A not exactly one Ready pod"
-    if strategy in ("zero", "cold"):
+    if strategy == "cold":
         return (not b and not c), "unexpected B or controller"
     if len(b) != 1:
         return False, "B not exactly one pod"
@@ -171,10 +168,6 @@ class Ctx:
     @property
     def pod(self) -> str:
         return self.victim["metadata"]["name"]
-
-    @property
-    def node(self) -> str:
-        return self.victim["spec"]["nodeName"]
 
 
 def debug_call(pod: str, path: str, timeout: float) -> str:
@@ -226,29 +219,6 @@ def f3(ctx: Ctx) -> dict:
     return {"method": f"POST /debug/leak?mb={ctx.args.leak_mb} in A", "call": out}
 
 
-def f4(ctx: Ctx) -> dict:
-    # the request never returns (the loop is blocked): give up after 1 s, the hang stays
-    out = debug_call(ctx.pod, "/debug/hang?seconds=3600", timeout=1)
-    return {"method": "POST /debug/hang?seconds=3600 in A", "call": out}
-
-
-def f6(ctx: Ctx) -> dict:
-    ctx.state["node"] = ctx.node
-    out = sh(["docker", "stop", ctx.node])
-    return {"method": f"docker stop {ctx.node}", "call": out, "node_down_mono": mono()}
-
-
-def f6_restore(ctx: Ctx) -> dict:
-    node = ctx.state.get("node")
-    if not node:
-        return {}
-    sh(["docker", "start", node])
-    kubectl(
-        "wait", "--for=condition=Ready", f"node/{node}", "--timeout=300s", check=False
-    )
-    return {"node_started": node}
-
-
 def f_store(cmd: str):
     def inject(ctx: Ctx) -> dict:
         ctx.state["store"] = True
@@ -261,37 +231,6 @@ def f_store(cmd: str):
 
 def f_store_restore(ctx: Ctx) -> dict:
     return {"store": store_fault("restore")}
-
-
-def f_ftp(ctx: Ctx) -> dict:
-    kubectl("scale", "deploy/model-store", "--replicas=0")
-    # The FTP server (PID 1, no SIGTERM handler) stops only at SIGKILL after the 30 s
-    # grace period of the scale-down; measured in M7: --grace-period=1 below does NOT
-    # shorten it (~31 s). So the store is surely gone when A is deleted (F1 below) and
-    # comes back store_down seconds later; analyse F-FTP from a_deleted_mono, not t0.
-    kubectl("delete", "pod", "-l", "app=model-store", "--grace-period=1", "--wait=true")
-    store_down = mono()
-
-    def store_back() -> None:
-        ctx.state["store_up_mono"] = mono()
-        kubectl("scale", "deploy/model-store", "--replicas=1")
-
-    up = threading.Timer(ctx.args.store_down, store_back)
-    up.start()
-    ctx.state["timer"] = up
-    return {
-        **f1(ctx),
-        "method": f"model-store scaled to 0, F1, store back after {ctx.args.store_down} s",
-        "store_down_mono": store_down,
-    }
-
-
-def f_ftp_restore(ctx: Ctx) -> dict:
-    if t := ctx.state.get("timer"):
-        t.cancel()
-    kubectl("scale", "deploy/model-store", "--replicas=1")
-    kubectl("rollout", "status", "deploy/model-store", "--timeout=120s", check=False)
-    return {"store_up_mono": ctx.state.get("store_up_mono")}
 
 
 def f5(ctx: Ctx) -> dict:
@@ -340,18 +279,10 @@ class Fault:
     restore: Callable[[Ctx], dict] | None = None
 
 
-SAFE = ("cold", "warm", "hot")  # zero: A has the 2 GiB training limit, not comparable
 FAULTS = {
     "F1": Fault(f1, STRATEGIES),
-    "F3": Fault(f3, SAFE),
-    "F4": Fault(f4, SAFE, duration=60.0),
-    # node NotReady after ~50 s, eviction of A after another 300 s (tolerationSeconds)
-    "F6": Fault(f6, SAFE, duration=420.0, restore=f6_restore),
+    "F3": Fault(f3, STRATEGIES),
     "F-SHA": Fault(f_store("corrupt-sha"), ("cold", "warm"), restore=f_store_restore),
-    "F-VER": Fault(
-        f_store("tamper-version"), ("cold", "warm"), restore=f_store_restore
-    ),
-    "F-FTP": Fault(f_ftp, ("cold", "warm"), duration=90.0, restore=f_ftp_restore),
     "F5": Fault(f5, STRATEGIES, restore=f5_restore),
 }
 
@@ -454,7 +385,7 @@ def run_once(args: argparse.Namespace, rep: int) -> Path:
 
     fault = FAULTS[args.fault]
     log_parts: list[str] = []
-    # the previous repetition may have left a node or the store down: never start there
+    # never start on a cluster that is not whole (a node or the store still coming up)
     kubectl("wait", "--for=condition=Ready", "nodes", "--all", "--timeout=300s")
     kubectl("rollout", "status", "deploy/model-store", "--timeout=120s")
     if fault.restore is f_store_restore:
@@ -598,8 +529,7 @@ def run_once(args: argparse.Namespace, rep: int) -> Path:
             "body": "experiments/record_benign.json",
         },
         "fault_params": {
-            k: getattr(args, k)
-            for k in ("leak_mb", "store_down", "bad_rate", "bad_for")
+            k: getattr(args, k) for k in ("leak_mb", "bad_rate", "bad_for")
         },
         "restored": restored,
         "settle_s": args.settle,
@@ -647,9 +577,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument(
         "--leak-mb", type=int, default=1024, help="F3: MiB allocated at once"
-    )
-    p.add_argument(
-        "--store-down", type=float, default=30.0, help="F-FTP: store down [s]"
     )
     p.add_argument("--bad-rate", type=float, default=10.0, help="F5: bad requests/s")
     p.add_argument("--bad-for", type=float, default=30.0, help="F5: bad traffic [s]")

@@ -1,4 +1,4 @@
-# One copy only (strategies zero and cold): no container B.
+# One copy only (make train and strategy cold): no container B.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 patches:

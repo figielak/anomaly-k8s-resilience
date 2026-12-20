@@ -1,6 +1,6 @@
 # Container A: trains the autoencoder on /data (80% split, BENIGN only), publishes the
-# snapshot to the FTP model-store (ae-vN + LATEST) and serves it. This is A of strategy
-# "zero"; cold, warm and hot load the snapshot instead (deploy/components/a-from-snapshot).
+# snapshot to the FTP model-store (ae-vN + LATEST) and serves it (make train, overlays/train).
+# In cold, warm and hot A loads the snapshot instead (deploy/components/a-from-snapshot).
 # All experiment parameters (probes, limits, threads, watchdog) are explicit here, also
 # when they equal the defaults in service/app/config.py.
 apiVersion: apps/v1
@@ -21,7 +21,7 @@ spec:
     metadata:
       labels: {app: ad, role: a}
     spec:
-      # A and B never share a worker: losing one node (F6) must not take both.
+      # A and B never share a worker: losing one node must not take both.
       affinity:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -49,7 +49,7 @@ spec:
             - {name: SNAPSHOT_DIR, value: /tmp/snapshots}
             - {name: TRAIN_EPOCHS, value: "20"}
             - {name: TORCH_NUM_THREADS, value: "2"} # fixed: training time depends on it
-            - {name: DEBUG_FAULTS, value: "1"} # /debug/* for F3, F4
+            - {name: DEBUG_FAULTS, value: "1"} # /debug/* for F3
             # application watchdog: canary self-test
             - {name: SELFTEST_INTERVAL_S, value: "5"}
             - {name: SELFTEST_TIMEOUT_S, value: "1"}
@@ -80,7 +80,7 @@ spec:
             successThreshold: 1
             failureThreshold: 1
           # Liveness = restart. 503 only when a loaded model fails its self-test > 15 s,
-          # or when the process stops answering (F4). Careful: 3 x 5 s.
+          # or when the process stops answering. Careful: 3 x 5 s.
           livenessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 5

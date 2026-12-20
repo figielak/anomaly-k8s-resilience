@@ -38,7 +38,6 @@ RUN useradd --uid 10001 --no-create-home app
 USER 10001
 
 EXPOSE 8000
-# One process, one event loop, on purpose: a second worker would hide F4 (a hung worker
-# next to a healthy one). Scaling is done with pods, not workers.
+# One process, on purpose: a second worker would hide a hung worker next to a healthy one. Scaling is done with pods, not workers.
 # No access log: the prober sends 10 req/s and would bury the JSON event lines.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]

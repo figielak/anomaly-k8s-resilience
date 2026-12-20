@@ -12,7 +12,7 @@ Założenia pomiarowe (ważne dla interpretacji wyników):
   rozdzielczość pomiaru w czasie awarii spada wtedy do ~timeout.
 - ok = 1 tylko dla HTTP 200. Błąd sieciowy → status_code puste, typ błędu w `error`.
 - Treść żądania = poprawny rekord CIC-IoT2023 (domyślnie experiments/record_benign.json), więc
-  prober mierzy dostępność MODELU, nie samego HTTP: zawieszony model (F4b) daje 503,
+  prober mierzy dostępność MODELU, nie samego HTTP: zawieszony model daje 503,
   czyli przestój. Pusty `{}` dałby 422 (i alarm złych danych w usłudze).
 
 Tylko biblioteka standardowa – prober nie zależy od niczego, co testujemy.
@@ -36,12 +36,21 @@ FIELDS = ["t_wall", "t_mono", "ok", "status_code", "latency_ms", "pod", "error"]
 DEFAULT_BODY_FILE = Path(__file__).resolve().parent / "record_benign.json"
 
 
-def probe(host: str, port: int, method: str, path: str, body: bytes | None, timeout: float) -> dict:
+def probe(
+    host: str, port: int, method: str, path: str, body: bytes | None, timeout: float
+) -> dict:
     """Jedno żądanie na świeżym połączeniu. Nigdy nie rzuca wyjątku."""
     t_wall = time.time()
     t0 = time.monotonic()
-    row = {"t_wall": f"{t_wall:.6f}", "t_mono": f"{t0:.6f}", "ok": 0,
-           "status_code": "", "latency_ms": "", "pod": "", "error": ""}
+    row = {
+        "t_wall": f"{t_wall:.6f}",
+        "t_mono": f"{t0:.6f}",
+        "ok": 0,
+        "status_code": "",
+        "latency_ms": "",
+        "pod": "",
+        "error": "",
+    }
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
         headers = {"Connection": "close"}
@@ -66,15 +75,32 @@ def probe(host: str, port: int, method: str, path: str, body: bytes | None, time
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--url", default="http://localhost:8080/predict", help="adres usługi (NodePort, nie port-forward)")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--url",
+        default="http://localhost:8080/predict",
+        help="adres usługi (NodePort, nie port-forward)",
+    )
     p.add_argument("--method", default="POST")
-    p.add_argument("--body-file", type=Path, default=DEFAULT_BODY_FILE,
-                   help="plik z treścią JSON żądania (domyślnie rekord BENIGN z test.csv)")
-    p.add_argument("--body", default=None,
-                   help="treść JSON wprost (nadpisuje --body-file); pusty napis = bez treści")
-    p.add_argument("--interval", type=float, default=0.1, help="odstęp między żądaniami [s]")
-    p.add_argument("--timeout", type=float, default=0.5, help="timeout pojedynczego żądania [s]")
+    p.add_argument(
+        "--body-file",
+        type=Path,
+        default=DEFAULT_BODY_FILE,
+        help="plik z treścią JSON żądania (domyślnie rekord BENIGN z test.csv)",
+    )
+    p.add_argument(
+        "--body",
+        default=None,
+        help="treść JSON wprost (nadpisuje --body-file); pusty napis = bez treści",
+    )
+    p.add_argument(
+        "--interval", type=float, default=0.1, help="odstęp między żądaniami [s]"
+    )
+    p.add_argument(
+        "--timeout", type=float, default=0.5, help="timeout pojedynczego żądania [s]"
+    )
     p.add_argument("--duration", type=float, default=60.0, help="czas pomiaru [s]")
     p.add_argument("--out", type=Path, required=True, help="plik CSV wyników")
     args = p.parse_args(argv)

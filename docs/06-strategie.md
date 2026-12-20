@@ -1,15 +1,18 @@
 # Strategie odtworzenia i failover-controller
 
-Usługę można przygotować na awarię na cztery sposoby. Różnią się tym, ile kosztuje gotowość (ile kontenerów
+Usługę można przygotować na awarię na trzy sposoby. Różnią się tym, ile kosztuje gotowość (ile kontenerów
 działa przed awarią) i jak szybko usługa wraca po awarii. Wszystkie korzystają z tego samego obrazu środowiska
 i tych samych sond; różnią je tylko zmienne środowiskowe i liczba kontenerów.
 
 | Strategia | Przed awarią | Po awarii kontenera A | Koszt gotowości |
 |---|---|---|---|
-| **zero** | A z modelem wyuczonym przy starcie | Kubernetes tworzy nowy A, który **uczy model od nowa** | 1 kontener |
 | **cold** | A z modelem pobranym z FTP | Kubernetes tworzy nowy A, który **pobiera migawkę** przy starcie | 1 kontener |
 | **warm** | A z modelem + **pusty B** (środowisko bez modelu, poza ruchem) | failover-controller każe B pobrać migawkę; B wchodzi do ruchu | 1 kontener + pusty kontener |
 | **hot** | A i B, oba z modelem i oba w ruchu | Service przestaje wysyłać ruch do A; B obsługuje wszystko | 2 pełne kontenery |
+
+Punktem odniesienia jest odtworzenie **bez migawki**: nowy kontener A uczy model od nowa. Nie jest to osobna
+strategia, tylko to, co robi `make train`; jego czas zmierzono raz, w serii pięciu usunięć poda (mediana 13,7 s,
+[07-pomiary.md](07-pomiary.md)), żeby było wiadomo, ile oszczędza przeniesienie migawki.
 
 W każdej strategii o tym, który kontener dostaje ruch, decyduje wyłącznie sonda readiness (`/readyz`):
 Service `ad` kieruje żądania tylko do podów gotowych. Kontener bez załadowanego i sprawdzonego modelu nigdy nie jest
@@ -23,7 +26,6 @@ do kontenera, który ma obsługiwać ruch:
 
 | Strategia | Kiedy model trafia do kontenera | Czy po awarii model jest przenoszony |
 |---|---|---|
-| **zero** | nigdy – nowy kontener uczy model od nowa | nie; to punkt odniesienia: ile kosztuje odtworzenie bez migawki |
 | **cold** | przy starcie nowego kontenera, już po awarii | tak, do nowego kontenera, który najpierw musi wystartować |
 | **warm** | po awarii, na polecenie failover-controllera, do kontenera B, który już działa | tak – to dokładnie scenariusz „przeniesienie wyuczonego modelu do drugiego kontenera z gotowym środowiskiem” |
 | **hot** | przed awarią, przy starcie drugiej kopii | nie; model już jest w drugiej kopii, Kubernetes tylko przestaje kierować ruch do A |
@@ -35,12 +37,10 @@ z ruchu.
 Pomiary pokazały dwie rzeczy, które z tej tabeli nie wynikają wprost:
 
 - **Samo przeniesienie jest krótkie.** Pobranie, sprawdzenie i wczytanie migawki zajmuje kilkadziesiąt milisekund,
-  z rekordami kontrolnymi ok. 0,2 s. O przestoju częściej decyduje to, jak szybko awaria zostanie zauważona. Przy
-  zawieszeniu procesu sondy potrzebują kilku sekund, a przy awarii węzła Kubernetes zauważa ją dopiero po ok. 44 s,
-  więc przeniesienie stanowi ok. 1% przestoju ([08-awarie.md](08-awarie.md)).
-- **Serwer FTP jest potrzebny tylko w chwili przeniesienia.** Gdy jest niedostępny w chwili awarii, cold i warm nie
-  mają skąd wziąć modelu i usługa czeka, aż serwer wróci. Hot nie zależy od niego, bo druga kopia wczytała model
-  wcześniej. Dopóki A działa, niedostępność FTP niczego nie zmienia w żadnej strategii.
+  z rekordami kontrolnymi ok. 0,2 s. O przestoju częściej decyduje to, jak szybko awaria zostanie zauważona: sonda
+  readiness co 1 s, próg controllera 1 s, a w cold start środowiska z PyTorch ([08-awarie.md](08-awarie.md)).
+- **Serwer FTP jest potrzebny tylko w chwili przeniesienia.** Gdyby był niedostępny w chwili awarii, cold i warm nie
+  miałyby skąd wziąć modelu. Hot nie zależy od niego, bo druga kopia wczytała model wcześniej.
 
 ## Jak to jest zbudowane
 
@@ -48,9 +48,10 @@ Manifesty Kubernetes są złożone z części wspólnej i nakładek (kustomize):
 
 ```
 deploy/base/                      A (uczy), B (pusty), Service "ad" – część wspólna
-deploy/components/no-b/           usuwa B (zero, cold)
+deploy/components/no-b/           usuwa B (train, cold)
 deploy/components/a-from-snapshot A pobiera migawkę zamiast uczyć (cold, warm, hot)
-deploy/overlays/zero|cold|warm|hot  złożenie części dla każdej strategii
+deploy/overlays/cold|warm|hot     złożenie części dla każdej strategii
+deploy/overlays/train             A uczy model i publikuje migawkę (make train)
 controller/                       failover-controller (tylko warm)
 ```
 
@@ -59,7 +60,7 @@ we wszystkich strategiach, więc wyniki można porównywać.
 
 Dlaczego A w strategiach cold, warm i hot nie uczy modelu: każdy restart A publikowałby nową wersję migawki i trwał
 dłużej, a kolejne powtórzenia eksperymentu nie zaczynałyby się od tego samego stanu. Migawkę tworzy raz
-`make train` (to jest właśnie strategia zero). A w tych strategiach loguje się do FTP kontem tylko do odczytu.
+`make train`. A w tych strategiach loguje się do FTP kontem tylko do odczytu.
 
 ### Dwa węzły i aktualizacje
 
@@ -114,13 +115,12 @@ w [08-awarie.md](08-awarie.md).
 
 | Strategia | Przestój | Nieudane żądania |
 |---|---|---|
-| zero | 15,4 s | 34 |
 | cold | 4,7 s | 17 |
 | warm | 1,1 s | 11 |
 | hot | 0,1 s | 1 |
 
-W strategii zero nowy kontener od startu procesu do gotowości potrzebował 13,7 s, z czego wczytanie danych zajęło
-4,1 s, a samo uczenie 1,8 s. Resztę stanowi start procesu z PyTorch.
+Dla porównania odtworzenie z ponownym uczeniem (`make train`) dało w tej samej próbie 15,4 s przestoju: nowy kontener
+od startu procesu do gotowości potrzebował 13,7 s, z czego wczytanie danych zajęło 4,1 s, a samo uczenie 1,8 s.
 
 Rozkład przestoju w strategii warm (zdarzenia z controllera i kontenera B):
 
@@ -142,8 +142,8 @@ przestój do ok. 2,2 s ([07-pomiary.md](07-pomiary.md)).
 
 ```bash
 make controller-image          # obraz failover-controllera → rejestr, digest → controller/kustomization.yaml
-make train                     # strategia zero: A uczy model i publikuje migawkę na FTP
-make deploy-cold               # albo deploy-zero | deploy-warm | deploy-hot
+make train                     # A uczy model i publikuje migawkę na FTP
+make deploy-cold               # albo deploy-warm | deploy-hot
 make status                    # pody i węzły, kto jest w Service, ostatnie zdarzenia controllera
 make undeploy                  # usuwa bieżącą strategię (serwer FTP i migawki zostają)
 ```

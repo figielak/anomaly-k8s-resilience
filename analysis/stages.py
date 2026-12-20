@@ -56,6 +56,7 @@ from analysis.metrics import compute
 RAW = ROOT / "results" / "raw"
 REJECTED = ROOT / "results" / "rejected.csv"
 OUT = ROOT / "results" / "processed"
+# "zero" = retraining after F1 (M6 series, results/raw/F1_zero_*): reference for RQ1 only
 ORDER = ("zero", "cold", "warm", "hot")
 COLS = (
     "downtime",

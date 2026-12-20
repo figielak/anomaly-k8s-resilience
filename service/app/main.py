@@ -214,7 +214,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                     after_load(await asyncio.to_thread(holder.load, None, "startup"))
                     break
                 except LoadFailed as e:
-                    # Stay up and not ready (F-FTP): retrying is cheap, a restart is not.
+                    # Stay up and not ready (FTP store down): retrying is cheap, a restart is not.
                     log.error("start-up load failed: %s - retry in %.1f s", e, delay)
                     event("start_retry", error=str(e), retry_in_s=delay)
                     await asyncio.sleep(delay)

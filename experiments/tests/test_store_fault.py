@@ -1,4 +1,4 @@
-"""F-SHA / F-VER injections hit exactly the check they are meant for, and restore repairs.
+"""The F-SHA injection hits exactly the SHA check, and restore repairs.
 
 Uses the local snapshot model/snapshots/ae-v1 (python -m model.train); skipped without it.
 """
@@ -56,15 +56,6 @@ def test_corrupt_sha_is_caught_by_sha_and_restored(store):
     assert reason(d) == "sha"
     assert run("restore")["restored"] == ["ae-v1/model.pt"]
     snapshot.load(d)  # loads again
-
-
-def test_tamper_version_passes_sha_but_fails_version(store):
-    d, run = store
-    out = run("tamper-version")
-    assert out["torch_version"][1] == "1.13.1+cpu"
-    assert reason(d) == "version"  # SHA256SUMS was rewritten: not "sha"
-    run("restore")
-    snapshot.load(d)
 
 
 def test_double_injection_keeps_the_original_backup(store):
