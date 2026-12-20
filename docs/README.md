@@ -10,7 +10,8 @@ Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i `data/` oraz 
 | [03-model.md](03-model.md) | autoenkoder: uczenie, próg, wyniki; migawka modelu: zawartość, sprawdzanie, pomiar |
 | [04-usluga.md](04-usluga.md) | usługa: endpointy, walidacja danych, watchdog, wywoływanie awarii, obraz |
 | [05-magazyn-migawek.md](05-magazyn-migawek.md) | serwer FTP z migawkami: budowa, konta, publikacja bez stanów pośrednich, tryb pasywny, pomiar |
-| [06-strategie.md](06-strategie.md) | strategie odtworzenia zero/cold/warm/hot, failover-controller, wdrożenie |
+| [06-strategie.md](06-strategie.md) | strategie odtworzenia zero/cold/warm/hot i moment przeniesienia modelu w każdej z nich, failover-controller, wdrożenie |
 | [07-pomiary.md](07-pomiary.md) | eksperyment awarii: reset, prober, watcher, pliki wyników, etapy przestoju; równoważność A i B |
 | [08-awarie.md](08-awarie.md) | katalog awarii F1–F6, F-SHA, F-VER, F-FTP, F5: wywołanie, watchdog, oczekiwana reakcja; symulator ruchu; wyniki wszystkich awarii i zestawienie |
+| [09-przenoszenie-modelu.md](09-przenoszenie-modelu.md) | przeniesienie modelu z A do B krok po kroku: czasy etapów, diagram sekwencji, warunki zgodności, punkty awarii i watchdogi |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

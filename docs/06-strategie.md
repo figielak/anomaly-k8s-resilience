@@ -15,6 +15,33 @@ W każdej strategii o tym, który kontener dostaje ruch, decyduje wyłącznie so
 Service `ad` kieruje żądania tylko do podów gotowych. Kontener bez załadowanego i sprawdzonego modelu nigdy nie jest
 gotowy, więc nie da się „przełączyć” ruchu na kontener, który nie umie go obsłużyć.
 
+## Kiedy model trafia do kontenera
+
+We wszystkich strategiach przenoszony jest ten sam wyuczony model (migawka z serwera FTP) i tą samą procedurą
+([09-przenoszenie-modelu.md](09-przenoszenie-modelu.md)). Strategie różnią się **momentem**, w którym model trafia
+do kontenera, który ma obsługiwać ruch:
+
+| Strategia | Kiedy model trafia do kontenera | Czy po awarii model jest przenoszony |
+|---|---|---|
+| **zero** | nigdy – nowy kontener uczy model od nowa | nie; to punkt odniesienia: ile kosztuje odtworzenie bez migawki |
+| **cold** | przy starcie nowego kontenera, już po awarii | tak, do nowego kontenera, który najpierw musi wystartować |
+| **warm** | po awarii, na polecenie failover-controllera, do kontenera B, który już działa | tak – to dokładnie scenariusz „przeniesienie wyuczonego modelu do drugiego kontenera z gotowym środowiskiem” |
+| **hot** | przed awarią, przy starcie drugiej kopii | nie; model już jest w drugiej kopii, Kubernetes tylko przestaje kierować ruch do A |
+
+Im wcześniej model trafia do kontenera, tym krótszy przestój i tym wyższy koszt gotowości. W cold po awarii trzeba
+uruchomić środowisko i przenieść model, w warm już tylko przenieść model, w hot nie trzeba robić nic poza zdjęciem A
+z ruchu.
+
+Pomiary pokazały dwie rzeczy, które z tej tabeli nie wynikają wprost:
+
+- **Samo przeniesienie jest krótkie.** Pobranie, sprawdzenie i wczytanie migawki zajmuje kilkadziesiąt milisekund,
+  z rekordami kontrolnymi ok. 0,2 s. O przestoju częściej decyduje to, jak szybko awaria zostanie zauważona. Przy
+  zawieszeniu procesu sondy potrzebują kilku sekund, a przy awarii węzła Kubernetes zauważa ją dopiero po ok. 44 s,
+  więc przeniesienie stanowi ok. 1% przestoju ([08-awarie.md](08-awarie.md)).
+- **Serwer FTP jest potrzebny tylko w chwili przeniesienia.** Gdy jest niedostępny w chwili awarii, cold i warm nie
+  mają skąd wziąć modelu i usługa czeka, aż serwer wróci. Hot nie zależy od niego, bo druga kopia wczytała model
+  wcześniej. Dopóki A działa, niedostępność FTP niczego nie zmienia w żadnej strategii.
+
 ## Jak to jest zbudowane
 
 Manifesty Kubernetes są złożone z części wspólnej i nakładek (kustomize):
