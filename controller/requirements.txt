@@ -1,0 +1,3 @@
+# failover-controller image only (NOT the model environment ad-env).
+# The official Kubernetes client: list + watch of pods and nodes, in-cluster config.
+kubernetes==37.0.3

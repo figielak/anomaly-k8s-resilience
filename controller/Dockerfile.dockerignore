@@ -1,0 +1,5 @@
+# Build context = repo root: send only what the image needs (whitelist).
+*
+!controller/requirements.txt
+!controller/failover.py
+**/__pycache__

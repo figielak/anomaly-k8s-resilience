@@ -1,0 +1,11 @@
+# S1 "cold": one copy, A loads the snapshot at start. After a failure Kubernetes starts a
+# new A, which fetches and verifies the snapshot. Cost of readiness: 1 copy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+components:
+  - ../../components/no-b
+  - ../../components/a-from-snapshot
+labels:
+  - pairs: {ad-strategy: cold}

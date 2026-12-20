@@ -1,3 +1,5 @@
+# Common part of every strategy: A, B and the Service. Not deployed on its own -
+# deploy/overlays/{zero,cold,warm,hot} adapt it (make deploy-<strategy>).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -5,7 +7,7 @@ resources:
   - deployment-b.yaml
   - service.yaml
 # Environment image (Python + PyTorch + code, no weights), deployed only by digest, never
-# :latest. The digest is written by `make env-image` (later by the CI/CD pipeline).
+# :latest. The digest is written by `make env-image`.
 images:
   - name: localhost:5001/ad-env
     digest: sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000 # set by make env-image (ae423b6)

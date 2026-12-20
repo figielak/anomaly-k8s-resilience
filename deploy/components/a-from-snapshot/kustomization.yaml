@@ -1,0 +1,8 @@
+# A does not train: it fetches the latest snapshot from the FTP model-store at start
+# (strategies cold, warm, hot). The snapshot must already exist: `make train`.
+# Why not train in warm/hot too: every restart of A would publish a new version and take
+# ~12 s instead of ~3 s, and repetitions of an experiment would not start from the same state.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: a-load.yaml

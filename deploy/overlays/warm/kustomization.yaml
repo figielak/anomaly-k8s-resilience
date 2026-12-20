@@ -1,0 +1,13 @@
+# S2 "warm" (main scenario): A loads the snapshot and serves; B runs the same environment
+# WITHOUT a model (not Ready, no traffic). The failover-controller watches A; when A fails
+# it calls POST /admin/load-model on B, B fetches + verifies the snapshot and becomes Ready.
+# Kubernetes restores A in the background. Cost of readiness: 1 copy + 1 empty container.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ../../../controller
+components:
+  - ../../components/a-from-snapshot
+labels:
+  - pairs: {ad-strategy: warm}

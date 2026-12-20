@@ -8,8 +8,8 @@ Projekt z przedmiotu *Projektowanie systemów i sieci komputerowych*, Politechni
 Usługa detekcji anomalii (IDS oparty na uczeniu maszynowym, tu: autoenkoder) chroni sieć tylko wtedy, gdy działa,
 a jej wartością jest wyuczony model. Kubernetes potrafi sam odtworzyć kontener, ale nie odtwarza tego, czego model
 się nauczył. W projekcie opracowujemy i mierzymy mechanizm przenoszenia wyuczonego modelu PyTorch (**migawki**)
-z kontenera A do kontenera B z gotowym środowiskiem, bez ponownego uczenia, zautomatyzowany przez Kubernetes,
-watchdogi i CI/CD. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopią.
+z kontenera A do kontenera B z gotowym środowiskiem, bez ponownego uczenia, zautomatyzowany przez Kubernetes
+i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopią.
 
 ## Pytania badawcze
 
@@ -28,12 +28,13 @@ watchdogi i CI/CD. Porównujemy go z ponownym uczeniem, zimnym startem i gorąc�
 | `model/` | trening autoenkodera (PyTorch), migawka modelu, przesyłanie migawki przez FTP |
 | `model-store/` | serwer FTP z migawkami (obraz) |
 | `service/` | usługa FastAPI: wczytanie migawki z FTP, trening w kontenerze A, watchdogi |
-| `deploy/` | manifesty Kubernetes (Kustomize): `model-store/`; usługa (do przebudowy na strategie zero/cold/warm/hot) |
+| `controller/` | failover-controller: watchdog, który po awarii A każe B wczytać migawkę (obraz, RBAC) |
+| `deploy/` | manifesty Kubernetes (Kustomize): `model-store/`, część wspólna usługi, strategie `overlays/{zero,cold,warm,hot}` |
 | `experiments/` | prober, watcher, symulator ruchu, skrypty awarii |
 | `results/` | surowe pomiary, dane przetworzone, wykresy |
 | `analysis/` | liczenie metryk i generowanie wykresów |
 | `report/` | raport w LaTeX |
-| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, źródła |
+| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, strategie, źródła |
 
 ## Stan projektu
 
@@ -46,8 +47,8 @@ watchdogi i CI/CD. Porównujemy go z ponownym uczeniem, zimnym startem i gorąc�
 | Magazyn migawek: serwer FTP w klastrze, przesył między podami na różnych węzłach | publikacja 37 ms, pobranie 14 ms |
 | Obraz środowiska `ad-env` (Python 3.12 + PyTorch CPU + kod, bez wag) | 414 MB, start pustego kontenera 2,7 s |
 | Usługa: A uczy i publikuje migawkę, B wczytuje ją na polecenie bez restartu | A gotowy po 12 s, B wczytuje model w 170 ms |
-| Strategie zero/cold/warm/hot, failover-controller | kolejne etapy |
-| Eksperymenty awarii, CI/CD, wykresy, raport | kolejne etapy |
+| Strategie zero/cold/warm/hot, failover-controller | wdrożone, ręczne testy usunięcia poda A |
+| Eksperymenty awarii, wykresy, raport | kolejne etapy |
 
 ## Szybki start
 
@@ -60,13 +61,15 @@ uv pip install -r service/requirements-dev.txt --index-strategy unsafe-best-matc
 
 ./data/download.sh && python data/prepare.py     # fragment CIC-IoT2023 → data/ciciot2023/, data/stats.json
 python -m model.train                           # migawka → model/snapshots/ae-v1/
-pytest model/tests service/tests -q             # migawka, przesył FTP, usługa
+pytest model/tests service/tests controller/tests -q  # migawka, FTP, usługa, controller
 
 make cluster                                    # klaster kind + rejestr localhost:5001 + metrics-server
 make ftp-image ftp                              # serwer FTP z migawkami (obraz przypięty po digeście)
 make ftp-e2e                                    # publikacja na jednym węźle, pobranie na drugim
 make env-image                                  # obraz środowiska (bez wag) → rejestr, digest → deploy/base
-make deploy                                     # A uczy się i publikuje migawkę, B czeka bez modelu
-make load-b                                     # B pobiera, sprawdza i wczytuje migawkę → wchodzi do ruchu
+make controller-image                          # obraz failover-controllera → rejestr, digest → controller/
+make train                                      # A uczy się w klastrze i publikuje migawkę na FTP (strategia zero)
+make deploy-warm                                # A z migawką, pusty B, failover-controller (też: zero, cold, hot)
+make status                                     # pody, kto jest w Service, zdarzenia controllera
 curl -s -X POST localhost:8080/predict -H 'Content-Type: application/json' -d @experiments/record_benign.json
 ```

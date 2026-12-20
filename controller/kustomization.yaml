@@ -1,0 +1,10 @@
+# failover-controller: RBAC + Deployment. Included by deploy/overlays/warm only.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rbac.yaml
+  - deployment.yaml
+# Image pinned by digest; `make controller-image` builds, pushes and rewrites this line.
+images:
+  - name: localhost:5001/failover-controller
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 # set by make controller-image

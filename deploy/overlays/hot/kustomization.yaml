@@ -1,0 +1,25 @@
+# S3 "hot": A and B both load the snapshot at start and are both Ready; the Service
+# spreads traffic over them. When A fails, its endpoint is removed and B serves alone -
+# no load, no controller. Cost of readiness: 2 full copies.
+# Two Deployments (not one with 2 replicas), so A can be named in fault injection.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+components:
+  - ../../components/a-from-snapshot
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ad-b
+      spec:
+        template:
+          spec:
+            containers:
+              - name: ad
+                env:
+                  - {name: LOAD_ON_START, value: "1"}
+labels:
+  - pairs: {ad-strategy: hot}

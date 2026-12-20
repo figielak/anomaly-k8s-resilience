@@ -1,0 +1,58 @@
+# failover-controller (strategy warm): watches A, and when A fails, tells the empty B to
+# load the snapshot. Every timing parameter is explicit here (controller/failover.py).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: failover-controller
+  labels: {app: failover-controller}
+spec:
+  replicas: 1 # two controllers would both trigger B (harmless, but noisy): one is enough here
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: failover-controller}
+  template:
+    metadata:
+      labels: {app: failover-controller}
+    spec:
+      serviceAccountName: failover-controller
+      # On the control-plane node, like model-store: stopping a worker (F6) must take down
+      # A, not the watchdog that is supposed to react to it.
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: controller
+          image: localhost:5001/failover-controller
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: A_SELECTOR, value: "app=ad,role=a"}
+            - {name: B_SELECTOR, value: "app=ad,role=b"}
+            - {name: B_PORT, value: "8000"}
+            # A Ready=False must last this long before B is loaded. Deleted pod or
+            # NotReady node: no waiting. Shorter = faster failover, more false alarms.
+            - {name: NOT_READY_GRACE_S, value: "1"}
+            - {name: MODEL_URI, value: ""} # empty: B loads its own MODEL_URI (LATEST)
+            - {name: LOAD_TIMEOUT_S, value: "30"}
+            - {name: RETRY_S, value: "1"} # failed load (e.g. FTP down): 1, 2, 4 ... 10 s
+            - {name: RETRY_MAX_S, value: "10"}
+            - {name: TICK_S, value: "0.1"} # grace timer resolution; watch events wake it at once
+            - {name: HEALTH_PORT, value: "8080"}
+          ports:
+            - {name: health, containerPort: 8080}
+          # The controller is a watchdog too, so it is watched: the main loop must tick and
+          # the watch threads must live, otherwise /healthz 503 -> restart.
+          livenessProbe:
+            httpGet: {path: /healthz, port: health}
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 256Mi}

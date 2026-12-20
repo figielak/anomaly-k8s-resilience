@@ -1,6 +1,7 @@
 # Container B: the same environment image, NO model. Alive but not ready until someone
-# (the failover-controller in M5, or `make load-b`) calls POST /admin/load-model; then it
-# fetches the snapshot from FTP, verifies it (SHA-256, versions, canary) and becomes Ready.
+# (the failover-controller in strategy warm, or `make load-b`) calls POST /admin/load-model;
+# then it fetches the snapshot from FTP, verifies it (SHA-256, versions, canary) and becomes
+# Ready. Strategy hot loads it at start; zero and cold have no B (deploy/components/no-b).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,6 +9,11 @@ metadata:
   labels: {app: ad, role: b}
 spec:
   replicas: 1
+  # 2 workers + required anti-affinity between A and B = no free node for a surge pod:
+  # the old pod must go first (maxSurge 0), or a rollout would hang in Pending.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   selector:
     matchLabels: {app: ad, role: b}
   template:

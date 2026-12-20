@@ -4,7 +4,9 @@
 REG     := localhost:5001
 GIT_SHA := $(shell git rev-parse --short HEAD)
 
-.PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke deploy load-b
+.PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke controller-image \
+        train deploy-zero deploy-cold deploy-warm deploy-hot undeploy status load-b \
+        _check-images _check-controller-image _check-snapshot
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
 	./cluster/create.sh
@@ -76,15 +78,74 @@ env-smoke:
 	  docker logs ad-env-smoke 2>&1 | grep '"event"'; \
 	  docker container rm --force ad-env-smoke >/dev/null
 
-# ---------------------------------------------------------------- service in the cluster
-deploy:             ## A (trains + publishes) and an empty B, Service "ad" on localhost:8080
-	@grep -q 'sha256:0\{64\}' deploy/base/kustomization.yaml && { echo "run make env-image first"; exit 1; } || true
-	kubectl apply -k deploy/base
-	kubectl rollout status deploy/ad-b --timeout=120s
-	kubectl rollout status deploy/ad-a --timeout=120s
-	kubectl wait --for=condition=Ready pod -l role=a --timeout=300s
+# ---------------------------------------------------------------- failover-controller image
+# Same pattern as ftp-image: committed code only, pinned by digest in controller/.
+controller-image:
+	@git diff --quiet HEAD -- controller && test -z "$$(git ls-files --others --exclude-standard controller)" \
+	  || { echo "commit controller/ first"; exit 1; }
+	docker build -f controller/Dockerfile -t $(REG)/failover-controller:$(GIT_SHA) .
+	docker push $(REG)/failover-controller:$(GIT_SHA)
+	@D=$$(docker inspect --format='{{index .RepoDigests 0}}' $(REG)/failover-controller:$(GIT_SHA) | cut -d@ -f2); \
+	  sed -i "s|digest: sha256:[0-9a-f]* *# set by make controller-image.*|digest: $$D # set by make controller-image ($(GIT_SHA))|" \
+	    controller/kustomization.yaml; \
+	  echo "failover-controller @ $$D (pinned in controller/kustomization.yaml)"
 
-# Ask B to fetch, verify and load the snapshot (what the failover-controller will do).
+# ---------------------------------------------------------------- strategies in the cluster
+# deploy-<s>: remove whatever strategy runs now and wait until its pods are gone (every
+# deployment starts from the same state, no anti-affinity clash with old pods), apply
+# deploy/overlays/<s>, wait until it serves. Service "ad" -> http://localhost:8080.
+WAIT_A := kubectl wait --for=condition=Ready pod -l app=ad,role=a --timeout=300s
+
+undeploy:           ## remove the running strategy (A, B, controller); model-store stays
+	kubectl delete deploy -l 'app in (ad,failover-controller)' --ignore-not-found --wait
+	kubectl delete serviceaccount,role,rolebinding,clusterrole,clusterrolebinding \
+	  -l ad-strategy --ignore-not-found --wait
+	@kubectl wait --for=delete pod -l 'app in (ad,failover-controller)' --timeout=120s 2>/dev/null || true
+
+_check-images:
+	@grep -q 'sha256:0\{64\}' deploy/base/kustomization.yaml && { echo "run make env-image first"; exit 1; } || true
+
+_check-controller-image:
+	@grep -q 'sha256:0\{64\}' controller/kustomization.yaml && { echo "run make controller-image first"; exit 1; } || true
+
+_check-snapshot:    # cold/warm/hot load a snapshot: there must be one
+	@kubectl exec deploy/model-store -- test -s /srv/ftp/snapshots/LATEST \
+	  || { echo "no snapshot on the FTP model-store: run make train first"; exit 1; }
+
+deploy-zero: _check-images undeploy  ## S0: one copy, A trains at start (and after every failure)
+	kubectl apply -k deploy/overlays/zero
+	$(WAIT_A)
+
+deploy-cold: _check-images _check-snapshot undeploy  ## S1: one copy, A loads the snapshot at start
+	kubectl apply -k deploy/overlays/cold
+	$(WAIT_A)
+
+deploy-warm: _check-images _check-controller-image _check-snapshot undeploy  ## S2: A serves, B empty, controller loads B when A fails
+	kubectl apply -k deploy/overlays/warm
+	kubectl rollout status deploy/failover-controller --timeout=120s
+	$(WAIT_A)
+	@# B never becomes Ready by itself here: wait only until its process answers (started).
+	kubectl wait --for=jsonpath='{.status.containerStatuses[0].started}'=true pod -l app=ad,role=b --timeout=120s
+
+deploy-hot: _check-images _check-snapshot undeploy  ## S3: A and B both load the snapshot and both serve
+	kubectl apply -k deploy/overlays/hot
+	$(WAIT_A)
+	kubectl wait --for=condition=Ready pod -l app=ad,role=b --timeout=300s
+
+# Train in container A in the cluster (80/20, BENIGN only) and publish a new snapshot
+# version (ae-vN + LATEST): that is exactly strategy zero. Leaves S0 running.
+train: deploy-zero
+	@for i in $$(seq 30); do kubectl logs -l app=ad,role=a --tail=-1 | grep '"publish_done"' && break; sleep 1; done
+	@echo "LATEST on model-store: $$(kubectl exec deploy/model-store -- cat /srv/ftp/snapshots/LATEST)"
+
+status:             ## pods and nodes, who is in the Service, last controller events
+	@kubectl get pods -l 'app in (ad,failover-controller)' -o wide
+	@echo; kubectl get endpointslices -l kubernetes.io/service-name=ad \
+	  -o jsonpath='{range .items[*].endpoints[*]}{.targetRef.name}  ready={.conditions.ready}{"\n"}{end}'
+	@kubectl get deploy failover-controller >/dev/null 2>&1 \
+	  && { echo; kubectl logs deploy/failover-controller --tail=20 | grep '^{'; } || true
+
+# Ask B to fetch, verify and load the snapshot by hand (what the failover-controller does).
 # Called from inside B's pod, so no port-forward. URI=... selects another snapshot.
 load-b:
 	kubectl exec deploy/ad-b -- python -c "import json, urllib.request as u; \

@@ -1,0 +1,58 @@
+# The controller only READS the cluster: it watches pods (A and B) and nodes.
+# It never changes them - the move of the model is an HTTP call to container B
+# (POST /admin/load-model), and traffic follows B's readiness through the Service.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: failover-controller
+  labels: {app: failover-controller}
+---
+# Pods: namespaced -> Role in the namespace of the service.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: failover-controller
+  labels: {app: failover-controller}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: failover-controller
+  labels: {app: failover-controller}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: failover-controller
+subjects:
+  - kind: ServiceAccount
+    name: failover-controller
+    namespace: default
+---
+# Nodes: cluster-scoped -> ClusterRole (read only). Needed to see that A's node is NotReady (F6).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: failover-controller-nodes
+  labels: {app: failover-controller}
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: failover-controller-nodes
+  labels: {app: failover-controller}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: failover-controller-nodes
+subjects:
+  - kind: ServiceAccount
+    name: failover-controller
+    namespace: default

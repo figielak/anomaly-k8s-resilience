@@ -1,5 +1,6 @@
 # Container A: trains the autoencoder on /data (80% split, BENIGN only), publishes the
-# snapshot to the FTP model-store (ae-vN + LATEST) and serves it.
+# snapshot to the FTP model-store (ae-vN + LATEST) and serves it. This is A of strategy
+# "zero"; cold, warm and hot load the snapshot instead (deploy/components/a-from-snapshot).
 # All experiment parameters (probes, limits, threads, watchdog) are explicit here, also
 # when they equal the defaults in service/app/config.py.
 apiVersion: apps/v1
@@ -9,6 +10,11 @@ metadata:
   labels: {app: ad, role: a}
 spec:
   replicas: 1
+  # 2 workers + required anti-affinity between A and B = no free node for a surge pod:
+  # the old pod must go first (maxSurge 0), or a rollout would hang in Pending.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   selector:
     matchLabels: {app: ad, role: a}
   template:

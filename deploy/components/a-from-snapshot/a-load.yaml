@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ad-a
+spec:
+  template:
+    spec:
+      containers:
+        - name: ad
+          env: # merged with the base by name
+            - {name: TRAIN_ON_START, value: "0"}
+            - {name: LOAD_ON_START, value: "1"}
+            # A only reads now: the reader account cannot overwrite or add snapshots.
+            - name: FTP_USER
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: reader-user}}
+            - name: FTP_PASSWORD
+              valueFrom: {secretKeyRef: {name: model-store-ftp, key: reader-password}}
+            - {name: SNAPSHOT_FALLBACK, value: "1"}
+            - {name: FETCH_RETRIES, value: "3"}
+            - {name: FETCH_TIMEOUT_S, value: "5"}
+          # Without training A needs what B needs (measured: B with the model 255 MiB).
+          # The same limits for A and B make their cost comparable (RQ3) and make the
+          # memory leak (F3) hit the limit in the same way in A of cold, warm and hot.
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi
