@@ -8,6 +8,9 @@
 \usepackage{weiiszablon}
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{array}
+% kolumna o zadanej szerokości wyrównana do lewej (wąskie kolumny tabel bez justowania)
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 % rysunki: własne schematy i wykresy z analysis/ (results/plots)
 \graphicspath{{figures/}{../results/plots/}}

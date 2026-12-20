@@ -4,8 +4,73 @@
 % Liczby wyłącznie z results/processed (make stages) i results/raw; wykresy z analysis/ do results/plots.
 
 \subsection{Rozmiary i koszt zasobów}
-\dopisac{migawka per plik, obraz środowiska, dane; RAM A, pustego B, B z modelem; RSS jako szacunek rozmiaru
-zrzutu CRIU -- wykres w skali logarytmicznej}
+\label{sec:rozmiary}
+
+Porównano cztery poziomy, na których można przenieść stan usługi po awarii: cały kontener z~modelem wbudowanym
+w~obraz, ponowne uczenie w~nowym kontenerze, przeniesienie samego modelu (migawki) oraz zrzut pamięci procesu
+narzędziem CRIU (tab.~\ref{tab:poziomy}). Rozmiary i~zużycie pamięci odczytano w~klastrze (\kod{SIZES\_r01}), czasy
+pochodziły z~serii usunięcia kontenera A. Zrzutu pamięci procesu nie wdrożono, dlatego jego rozmiar oszacowano na
+podstawie pamięci anonimowej procesu usługi.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Poziomy przenoszenia stanu usługi}
+	\label{tab:poziomy}
+	\small
+	\begin{tabular}{@{}L{0.16\textwidth}L{0.17\textwidth}L{0.17\textwidth}L{0.22\textwidth}L{0.16\textwidth}@{}}
+		\toprule
+		Poziom & Rozmiar & Czas & Warunki zgodności & Kod własny \\
+		\midrule
+		kontener z~modelem w~obrazie & 414~MB (skompr.), 1410~MB (rozpak.) & 7,6~s\textsuperscript{a} & brak & 97 wierszy
+		manifestów \\
+		ponowne uczenie & dane 389~MB & 13,7~s (uczenie z~danymi 7,9~s) & te same dane, podział, parametry & -- \\
+		migawka modelu & 146~KB (wagi 32~KB) & wczytanie 0,14~s; przestój 1,0~s (warm), 4,75~s (cold) & 10 warunków
+		(podrozdz.~\ref{sec:procedura}) & ok. 1080 wierszy Pythona, 345 wierszy manifestów \\
+		zrzut procesu (CRIU) & ok. 169~MiB na proces\textsuperscript{b} & nie mierzono & jądro, CRIU, pliki obrazu,
+		zestaw instrukcji procesora & narzędzie zewnętrzne \\
+		\bottomrule
+	\end{tabular}
+
+	\smallskip
+	\parbox{\textwidth}{\footnotesize \textsuperscript{a} pierwsza wersja stanowiska, usługa zastępcza bez modelu,
+	obraz obecny na węźle; \textsuperscript{b} pamięć anonimowa procesu (\kod{RssAnon})}
+\end{table}
+
+Migawka była około 1200 razy mniejsza od szacowanego zrzutu procesu. Sam słownik wag stanowił około 0,01\% pamięci
+procesu usługi. Pozostałą część zajmowały interpreter Python i~biblioteka PyTorch, które kontener B i~tak zawierał,
+ponieważ pochodził z~tego samego obrazu. Z~pamięci procesu z~modelem (258~MiB) do zrzutu CRIU weszłaby jedynie
+pamięć anonimowa (169~MiB). Strony plików bibliotek (89~MiB) narzędzie odtwarza z~obrazu, który musi być
+identyczny \cite{CRIU}. Kubernetes umożliwiał wykonanie zrzutu kontenera, lecz przeznaczonego do analizy
+śledczej, bez mechanizmu odtworzenia go jako poda \cite{K8sCheckpoint}. Ponadto PyTorch dobiera kod obliczeń do
+zestawu instrukcji procesora, co ogranicza odtworzenie procesu na innym węźle. Ceną przeniesienia samego modelu
+okazały się kod i~warunki zgodności. W~pozostałych poziomach środowisko i~model powstawały razem, przy migawce
+osobno, dlatego zgodność należało sprawdzać jawnie.
+
+Zużycie pamięci przez proces usługi w~poszczególnych stanach gotowości zestawiono w~tab.~\ref{tab:pamiec}. Model
+zwiększał pamięć procesu jedynie o~około 15~MiB. Kontener B bez modelu zajmował więc prawie tyle samo pamięci co
+kontener z~modelem, ponieważ większość przypadała na zaimportowaną bibliotekę PyTorch. Kubernetes (\kod{kubectl
+top}) wskazywał wartości zbliżone do pamięci anonimowej. Strony bibliotek współdzielone z~obrazem nie były w~całości
+przypisywane do kontenera. W~stanie bezczynności każdy kontener zużywał około 5 milirdzeni procesora. Kontener A po
+uczeniu modelu (strategia zero) zajmował 427~MiB, a~w~trakcie uczenia chwilowo do 1290~MiB.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Pamięć procesu usługi w~stanach gotowości, bez ruchu}
+	\label{tab:pamiec}
+	\small
+	\begin{tabular}{@{}lrrrr@{}}
+		\toprule
+		Stan & \kod{VmRSS} [MiB] & \kod{RssAnon} [MiB] & \kod{RssFile} [MiB] & \kod{kubectl top} [MiB] \\
+		\midrule
+		B bez modelu (warm) & 243 & 163 & 80 & 167 \\
+		B po wczytaniu modelu & 258 & 170 & 88 & 175 \\
+		A z~modelem (warm) & 258 & 169 & 89 & 175 \\
+		każda z~kopii (hot) & 258 & 169 & 89 & 174 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\dopisac{wykres rozmiarów w~skali logarytmicznej: migawka per plik, wagi, obraz, dane, szacunek zrzutu CRIU}
 
 \subsection{Równoważność modelu po przeniesieniu}
 \dopisac{431 629 rekordów, 0 różnych decyzji, wyniki identyczne co do bitu (EQ\_r01, EQ\_r02)}
@@ -24,4 +89,29 @@ ruchu}
 \dopisac{F5: 422 i alarm bez restartu i bez przełączenia; dlaczego przeniesienie nie pomaga}
 
 \subsection{Koszt gotowości a czas przestoju}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Pamięć utrzymywana w~gotowości a~mediana przestoju po usunięciu kontenera A}
+	\label{tab:koszt-gotowosci}
+	\small
+	\begin{tabular}{@{}llrr@{}}
+		\toprule
+		Strategia & Działające przed awarią & Pamięć (\kod{VmRSS}) [MiB] & Przestój [s] \\
+		\midrule
+		zero & A po uczeniu & 427\textsuperscript{a} & 13,7 \\
+		cold & A & 258 & 4,75 \\
+		warm & A + B bez modelu & 501 & 1,0 \\
+		hot & A + B z~modelem & 516 & 0 \\
+		\bottomrule
+	\end{tabular}
+
+	\smallskip
+	\parbox{\textwidth}{\footnotesize \textsuperscript{a} w~trakcie uczenia do 1290~MiB}
+\end{table}
+
+Ciepła rezerwa zużywała około 97\% pamięci rezerwy gorącej, przy przestoju 1,0~s zamiast 0~s
+(tab.~\ref{tab:koszt-gotowosci}). Przy badanym modelu, którego wagi zajmowały 32~KB, pusty kontener B nie był więc
+istotnie tańszy od pełnej kopii. Oszczędność ciepłej rezerwy rosłaby wraz z~rozmiarem modelu.
+
 \dopisac{zestawienie S0--S3: zasoby utrzymywane w gotowości vs mediana przestoju; odpowiedź na RQ3}

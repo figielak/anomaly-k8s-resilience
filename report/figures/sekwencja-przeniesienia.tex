@@ -1,0 +1,57 @@
+% Diagram sekwencji przeniesienia modelu w strategii ciepłej rezerwy (warm).
+% Czasy: mediany z 11 powtórzeń F1 warm, od chwili awarii (zdarzenia z results/raw/F1_warm_r*.jsonl).
+\begin{tikzpicture}[
+		font=\scriptsize\linespread{1}\selectfont,
+		every node/.append style={fill=white, inner sep=1.5pt},
+		msg/.style={-latex, thin},
+		ret/.style={-latex, thin, dashed},
+		head/.style={draw, fill=white, minimum width=2.1cm, minimum height=0.75cm, align=center, inner sep=2pt},
+	]
+	% uczestnicy: x
+	\def\xA{0}\def\xF{3}\def\xK{6}\def\xC{9}\def\xB{12}\def\xS{15}
+	\def\xT{-1.6}% kolumna czasu
+	\def\ybot{-11.0}
+
+	\foreach \x/\name in {\xA/{Kontener A}, \xF/{Serwer FTP\\(model-store)}, \xK/{Kubernetes\\(API, kubelet)},
+			\xC/{Kontroler\\przełączenia}, \xB/{Kontener B\\(bez modelu)}, \xS/{Service \kod{ad}}} {
+		\draw[gray] (\x,-0.4) -- (\x,\ybot);
+		\node[head] at (\x,0) {\name};
+	}
+	\node[font=\scriptsize\bfseries] at (\xT,0) {$t$ [s]};
+
+	% publikacja migawki (raz, po uczeniu)
+	\draw[msg] (\xA,-1.0) -- node[above] {pliki $\rightarrow$ \kod{.tmp-ae-vN/}} (\xF,-1.0);
+	\draw[msg] (\xA,-1.6) -- node[above] {zmiana nazwy $\rightarrow$ \kod{ae-vN/}} (\xF,-1.6);
+	\draw[msg] (\xA,-2.2) -- node[above] {\kod{LATEST} $\leftarrow$ \kod{ae-vN}} (\xF,-2.2);
+	\node[anchor=east, align=right] at (\xT+0.45,-1.6) {po\\uczeniu};
+
+	\fill[gray!12, every node/.style={}] (\xA-0.9,-2.55) rectangle (\xS+0.9,-3.05);
+	\node[fill=gray!12] at ({(\xA+\xS)/2},-2.8) {A obsługuje ruch, B działa bez modelu i~nie jest gotowy};
+
+	% awaria
+	\draw[red, thick] (\xA-0.12,-3.62) -- (\xA+0.12,-3.38) (\xA-0.12,-3.38) -- (\xA+0.12,-3.62);
+	\node[anchor=west, text=red] at (\xA+0.15,-3.5) {awaria A};
+	\node at (\xT,-3.5) {0};
+
+	% przeniesienie
+	\draw[msg] (\xK,-4.1) -- node[above] {pod A usuwany (\emph{watch})} (\xC,-4.1);
+	\node at (\xT,-4.1) {0,09};
+	\draw[msg] (\xC,-4.7) -- node[above] {\kod{GET /readyz}: 503} (\xB,-4.7);
+	\draw[msg] (\xC,-5.3) -- node[above] {\kod{POST /admin/load-model}} (\xB,-5.3);
+	\node at (\xT,-5.3) {0,18};
+	\draw[msg] (\xB,-5.9) -- node[above] {\kod{LATEST}, 6 plików (146 KB)} (\xF,-5.9);
+	\draw[ret] (\xF,-6.5) -- node[above] {migawka \kod{ae-vN}} (\xB,-6.5);
+	\node at (\xT,-6.5) {0,235};
+	\draw[msg] (\xB,-6.9) -- ++(0.45,0) -- ++(0,-0.4) -- (\xB,-7.3);
+	\node[anchor=west, align=left] at (\xB+0.5,-7.1) {SHA-256, wersja,\\wagi, rekordy kontrolne};
+	\node at (\xT,-7.3) {0,40};
+	\draw[ret] (\xB,-7.9) -- node[above] {200: model gotowy} (\xC,-7.9);
+	\node at (\xT,-7.9) {0,41};
+	\draw[msg] (\xK,-8.5) -- node[above] {sonda \emph{readiness} (co 1 s)} (\xB,-8.5);
+	\draw[ret] (\xB,-9.1) -- node[above] {200: pod B \kod{Ready}} (\xK,-9.1);
+	\node at (\xT,-9.1) {0,95};
+	\draw[msg] (\xK,-9.7) -- node[above] {B w \kod{EndpointSlice}} (\xS,-9.7);
+	\node at (\xT,-9.7) {0,97};
+	\draw[msg] (\xS,-10.3) -- node[above] {ruch (kube-proxy)} (\xB,-10.3);
+	\node at (\xT,-10.3) {ok. 1,2};
+\end{tikzpicture}

@@ -15,6 +15,108 @@ docs/04-usluga.md}
 zmiana nazwy, LATEST); wczytywanie: SHA-256, wersja, wagi, canary, dopiero potem gotowość; powrót do poprzedniej
 wersji \cite{RFC959,pyftpdlib,PyTorchLoad} -- materiał: docs/03-model.md, docs/05-magazyn-migawek.md}
 
+\subsection{Procedura przeniesienia modelu}
+\label{sec:procedura}
+
+Procedurę przeniesienia opisano na przykładzie strategii ciepłej rezerwy, w~której kontener B działał przed awarią
+z~gotowym środowiskiem, ale bez modelu. Model trafiał do niego dopiero po awarii kontenera A, bez ponownego uczenia
+(rys.~\ref{fig:sekwencja}). Ta sama procedura wczytania działała w~strategii zimnej i~gorącej, różnił się jedynie
+moment jej uruchomienia (podrozdz.~\ref{sec:strategie}).
+
+Po stronie kontenera A procedura obejmowała cztery kroki wykonywane raz, po uczeniu. Migawkę zapisywano lokalnie
+wraz z~sumami SHA-256, wysyłano na serwer FTP do katalogu tymczasowego, zmieniano jego nazwę na docelową, a~na końcu
+zastępowano plik \kod{LATEST} przez zapis pliku tymczasowego i~zmianę nazwy (polecenia \kod{RNFR}/\kod{RNTO}
+\cite{RFC959}). Zmiany nazwy były niepodzielne, dlatego kontener B nie mógł pobrać migawki zapisanej częściowo.
+
+\begin{figure}[htbp]
+	\centering
+	\resizebox{\textwidth}{!}{\input{figures/sekwencja-przeniesienia}}
+	\caption{Sekwencja przeniesienia modelu do kontenera B w~strategii ciepłej rezerwy; czasy od chwili awarii,
+	mediany z~11 powtórzeń usunięcia kontenera A}
+	\label{fig:sekwencja}
+\end{figure}
+
+Po stronie kontenera B przeniesienie składało się z~dwunastu kroków (tab.~\ref{tab:kroki-przeniesienia}). Kroki
+1--9 stanowiły właściwe przeniesienie modelu i~trwały łącznie około 0,3~s. Połowę tego czasu zajmowało przeliczenie
+rekordów kontrolnych, czyli pierwsze obliczenie biblioteki PyTorch w~procesie. Kroki 10--12 wykonywał Kubernetes,
+kierując ruch do nowej kopii. Trwały one około 0,6--0,8~s i~wynikały głównie z~okresu sondy \emph{readiness}.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Kroki przeniesienia modelu do kontenera B; czas od chwili awarii, mediany z~11 powtórzeń (mediana
+	każdego wiersza liczona osobno)}
+	\label{tab:kroki-przeniesienia}
+	\small
+	\begin{tabular}{@{}rL{0.5\textwidth}lr@{}}
+		\toprule
+		Nr & Krok & Wykonawca & Czas [s] \\
+		\midrule
+		1 & wykrycie usunięcia poda A & kontroler & 0,09 \\
+		2 & sprawdzenie stanu B, polecenie \kod{POST /admin/load-model} & kontroler & 0,18 \\
+		3 & przyjęcie polecenia & B & 0,20 \\
+		4 & połączenie z~FTP, odczyt \kod{LATEST}, pobranie 6 plików & B & 0,235 \\
+		5 & sprawdzenie sum SHA-256 & B & 0,235 \\
+		6 & sprawdzenie zgodności ze środowiskiem & B & 0,24 \\
+		7 & wczytanie wag (\kod{load\_state\_dict}) & B & 0,25 \\
+		8 & przeliczenie rekordów kontrolnych & B & 0,40 \\
+		9 & podmiana modelu, \kod{/readyz} zwraca 200 & B & 0,40 \\
+		10 & sonda \emph{readiness} stwierdza gotowość B & kubelet & 0,95 \\
+		11 & B na liście punktów końcowych Service & Kubernetes & 0,97 \\
+		12 & aktualizacja reguł ruchu, pierwsza udana odpowiedź & kube-proxy & ok. 1,2 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Migawkę przyjmowano tylko po spełnieniu dziesięciu warunków, sprawdzanych w~ustalonej kolejności:
+\begin{itemize}
+	\item zgodność sum SHA-256 pięciu plików z~plikiem \kod{SHA256SUMS},
+	\item znana wersja formatu migawki,
+	\item zgodność wersji PyTorch (główna i~poboczna) ze środowiskiem B \cite{PyTorchLoad},
+	\item znana architektura sieci,
+	\item rozmiar wejścia i~wyjścia sieci równy liczbie cech (39),
+	\item znana wersja parametrów przetwarzania wstępnego,
+	\item zgodna kolejność cech w~rekordach kontrolnych i~w~parametrach,
+	\item lista cech zgodna z~listą walidowaną przez usługę,
+	\item wczytanie wag bez brakujących i~nadmiarowych tensorów,
+	\item wyniki rekordów kontrolnych zgodne z~wynikami z~kontenera A (różnica nie większa niż $10^{-6}$)
+	i~identyczne decyzje.
+\end{itemize}
+Pierwsze dziewięć warunków dotyczyło zgodności migawki ze środowiskiem. Ostatni sprawdzał, czy model po
+przeniesieniu liczył to samo co przed nim, łącznie z~wagami, skalowaniem danych i~progiem. Niespełnienie
+któregokolwiek warunku powodowało odrzucenie migawki z~podaniem przyczyny i~próbę wczytania poprzedniej wersji.
+
+Punkty, w~których przeniesienie mogło się nie powieść, zestawiono w~tab.~\ref{tab:punkty-awarii}. Wspólną zasadą
+było to, że kontener B zgłaszał gotowość wyłącznie z~modelem, który przeszedł wszystkie sprawdzenia. Każdy błąd
+przeniesienia kończył się więc brakiem gotowości B albo pracą na poprzedniej poprawnej wersji, nigdy obsługą ruchu
+przez model uszkodzony lub niezgodny.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Punkty awarii procedury przeniesienia, mechanizmy wykrywające i~reakcje; w~ostatniej kolumnie
+	identyfikator awarii z~katalogu (rozdz.~\ref{sec:metodyka}), którą dany przypadek wywołano w~klastrze, albo
+	,,test'' dla przypadku
+	sprawdzonego testem automatycznym}
+	\label{tab:punkty-awarii}
+	\small
+	\begin{tabular}{@{}L{0.17\textwidth}L{0.22\textwidth}L{0.17\textwidth}L{0.28\textwidth}l@{}}
+		\toprule
+		Krok & Problem & Wykrywa & Reakcja & Zbadano \\
+		\midrule
+		wykrycie & usunięcie poda A & kontroler & polecenie dla B od razu & F1 \\
+		& A niegotowy & sonda, kontroler & polecenie dla B po 1~s & F3, F4 \\
+		& awaria węzła A & kontroler węzłów & polecenie dla B po ok. 44~s & F6 \\
+		pobranie & FTP niedostępny & klient FTP w~B & B niegotowy, ponawianie co 1--10~s & F-FTP \\
+		weryfikacja & uszkodzony plik & SHA-256 & odrzucenie, poprzednia wersja & F-SHA \\
+		& inne środowisko & porównanie wersji & odrzucenie, poprzednia wersja & F-VER \\
+		& inne wyniki modelu & rekordy kontrolne & odrzucenie, poprzednia wersja & test \\
+		& brak poprawnej wersji & B & B niegotowy, ponawianie & test \\
+		wejście do ruchu & okres sondy 1~s & kubelet & opóźnienie do 1~s & F1 \\
+		& synchronizacja reguł co 1~s & kube-proxy & czasem dodatkowa 1~s & F1 \\
+		po przeniesieniu & model liczy inaczej & samotest co 5~s & \kod{/readyz} = 503, B poza ruchem & test \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
 \subsection{Strategie odtwarzania}
 \label{sec:strategie}
 
@@ -31,7 +133,7 @@ Strategia zero stanowiła punkt odniesienia: odtworzenie bez migawki, z~ponownym
 	\caption{Moment przeniesienia modelu w~poszczególnych strategiach odtwarzania}
 	\label{tab:moment-przeniesienia}
 	\small
-	\begin{tabular}{@{}lp{0.36\textwidth}p{0.36\textwidth}@{}}
+	\begin{tabular}{@{}lL{0.36\textwidth}L{0.36\textwidth}@{}}
 		\toprule
 		Strategia & Moment, w~którym model trafia do kontenera & Przeniesienie po awarii kontenera A \\
 		\midrule
@@ -53,7 +155,7 @@ reguła: ruchem steruje wyłącznie readiness -- materiał: docs/06-strategie.md
 
 \subsection{Kontroler przełączenia}
 \dopisac{failover-controller: obserwacja podów i węzłów \cite{K8sPythonClient}, warunki wyzwolenia, wywołanie
-/admin/load-model na B, uprawnienia tylko do odczytu; diagram sekwencji przeniesienia (rysunek)}
+/admin/load-model na B, uprawnienia tylko do odczytu; odwołanie do rys.~\ref{fig:sekwencja}}
 
 \subsection{Watchdogi}
 \dopisac{trzy warstwy: Kubernetes, aplikacja i kontroler, zewnętrzna; tabela awaria -- watchdog -- reakcja
