@@ -1,0 +1,136 @@
+{
+  "id": "SIZES_r01",
+  "date": "2026-12-20",
+  "purpose": "memory of the service process in each readiness state, sizes of image, data and snapshot, lines of transfer code; inputs for the transfer-level table and the CRIU estimate",
+  "environment": {
+    "cluster": "kind 'ad' (1 control-plane + 2 workers)",
+    "kind": "v0.33.0",
+    "kubernetes_server": "v1.37.0",
+    "host_kernel": "7.3.8-200.fc44.x86_64",
+    "image": "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000",
+    "snapshot_version": "ae-v17",
+    "git_commit": "d9a95dc",
+    "container_limits": {"cpu": "2", "memory": "512Mi"},
+    "container_requests": {"cpu": "250m", "memory": "256Mi"}
+  },
+  "process_memory": {
+    "method": "kubectl exec <pod> -- grep -E 'VmRSS|VmHWM|RssAnon|RssFile|RssShmem' /proc/1/status; PID 1 = '/opt/venv/bin/python /opt/venv/bin/uvicorn app.main:app ...' (checked with /proc/1/cmdline). Values in kB as printed by the kernel. Read about 70 s after the state was reached, no traffic.",
+    "fields": {
+      "VmRSS": "resident memory of the process",
+      "VmHWM": "peak resident memory since process start",
+      "RssAnon": "anonymous pages (heap, tensors, interpreter state): what a CRIU dump would have to save",
+      "RssFile": "file-backed pages (shared libraries, Python modules from the image): restored from the image, not dumped",
+      "RssShmem": "shared memory"
+    },
+    "states": [
+      {
+        "state": "warm, A with model (loaded from snapshot at start)",
+        "strategy": "warm",
+        "pod": "ad-a-8ccbb7985-7j9fj",
+        "node": "ad-worker2",
+        "time": "2026-12-20T17:22:34+01:00",
+        "VmHWM_kb": 264168, "VmRSS_kb": 264168, "RssAnon_kb": 173328, "RssFile_kb": 90840, "RssShmem_kb": 0
+      },
+      {
+        "state": "warm, B without model (waiting for /admin/load-model)",
+        "strategy": "warm",
+        "pod": "ad-b-5575895b76-lzg6m",
+        "node": "ad-worker",
+        "time": "2026-12-20T17:22:34+01:00",
+        "VmHWM_kb": 250316, "VmRSS_kb": 248824, "RssAnon_kb": 167324, "RssFile_kb": 81500, "RssShmem_kb": 0
+      },
+      {
+        "state": "warm, B after make load-b (model loaded, not restarted)",
+        "strategy": "warm",
+        "pod": "ad-b-5575895b76-lzg6m",
+        "node": "ad-worker",
+        "time": "2026-12-20T17:23:50+01:00",
+        "VmHWM_kb": 264420, "VmRSS_kb": 264420, "RssAnon_kb": 173932, "RssFile_kb": 90488, "RssShmem_kb": 0,
+        "load_response": {
+          "version": "ae-v17", "bytes": 146432, "fallback": false, "total_ms": 143.616,
+          "timings_ms": {"fetch_connect": 17.198, "fetch_resolve": 1.97, "fetch_download": 11.372, "fetch_verify_sha": 0.953,
+                         "verify_sha": 0.722, "verify_version": 3.634, "load_weights": 8.995, "canary": 96.888}
+        }
+      },
+      {
+        "state": "hot, copy A with model",
+        "strategy": "hot",
+        "pod": "ad-a-8ccbb7985-lxmvj",
+        "node": "ad-worker2",
+        "time": "2026-12-20T17:25:46+01:00",
+        "VmHWM_kb": 264360, "VmRSS_kb": 264360, "RssAnon_kb": 173320, "RssFile_kb": 91040, "RssShmem_kb": 0
+      },
+      {
+        "state": "hot, copy B with model",
+        "strategy": "hot",
+        "pod": "ad-b-d7c9c9c4f-mxccp",
+        "node": "ad-worker",
+        "time": "2026-12-20T17:25:46+01:00",
+        "VmHWM_kb": 264196, "VmRSS_kb": 264196, "RssAnon_kb": 173324, "RssFile_kb": 90872, "RssShmem_kb": 0
+      }
+    ]
+  },
+  "kubectl_top": {
+    "method": "kubectl top pod -l app=ad (metrics-server, cgroup working set, MiB), same moments as process_memory",
+    "rows": [
+      {"state": "warm, A with model", "cpu_m": 5, "memory_mi": 175},
+      {"state": "warm, B without model", "cpu_m": 4, "memory_mi": 167},
+      {"state": "warm, A with model (after load-b)", "cpu_m": 5, "memory_mi": 175},
+      {"state": "warm, B with model", "cpu_m": 5, "memory_mi": 175},
+      {"state": "hot, copy A", "cpu_m": 6, "memory_mi": 174},
+      {"state": "hot, copy B", "cpu_m": 5, "memory_mi": 174}
+    ]
+  },
+  "image": {
+    "compressed_layers_mb": 414,
+    "compressed_method": "make env-size (sum of layer sizes in the registry manifest, amd64)",
+    "unpacked_mb": {"whole_image": 1410, "/opt/venv": 1286, "/usr/local": 36, "/app": 1},
+    "unpacked_method": "docker run --rm --entrypoint sh <image@digest> -c 'du -sm / --exclude=/proc --exclude=/sys; du -sm /usr/local /opt/venv /app' (make env-size second step failed: it looks the image up by the current commit tag, which does not exist; run by digest instead)",
+    "largest_packages_mb": {"torch": 805, "scipy": 108, "sympy": 73, "pandas": 72, "sklearn": 48, "numpy": 42},
+    "docker_image_inspect_size_bytes": 1894975611,
+    "docker_image_inspect_note": "local docker store size, not used in tables (depends on the storage driver)"
+  },
+  "snapshot_on_ftp": {
+    "method": "kubectl exec deploy/model-store -- ls -l /srv/ftp/snapshots/$(cat /srv/ftp/snapshots/LATEST)/",
+    "version": "ae-v17",
+    "files_bytes": {"model.pt": 31985, "canary.json": 106712, "meta.json": 5263, "preprocess.json": 1769, "threshold.json": 311, "SHA256SUMS": 392},
+    "total_bytes": 146432,
+    "store_entries": 18,
+    "store_entries_note": "ls /srv/ftp/snapshots | wc -l: 17 versions ae-v1..ae-v17 + LATEST",
+    "store_total_kb": 2724,
+    "store_total_method": "du -sk /srv/ftp/snapshots"
+  },
+  "data": {
+    "method": "du -b data/ciciot2023/*.csv on the host (mounted as /data in the cluster)",
+    "train_csv_bytes": 389255135,
+    "test_csv_bytes": 97320654
+  },
+  "transfer_code": {
+    "method": "lines of code without blank lines, comments and docstrings (Python tokenize); wc -l in brackets; YAML: lines that are not empty or comments; git commit d9a95dc",
+    "python": [
+      {"file": "model/snapshot.py", "sloc": 183, "wc_l": 268, "role": "write snapshot, compatibility checks, canary"},
+      {"file": "model/snapshot_io.py", "sloc": 260, "wc_l": 358, "role": "FTP publish (atomic) and fetch, SHA, retries; includes CLI main()"},
+      {"file": "service/app/holder.py", "sloc": 211, "wc_l": 259, "role": "load with fallback, model swap; also the inference lock"},
+      {"file": "controller/failover.py", "sloc": 374, "wc_l": 478, "role": "detect failure of A, command B"},
+      {"file": "service/app/main.py:406-419", "sloc": 11, "wc_l": 14, "role": "POST /admin/load-model"},
+      {"file": "model-store/server.py", "sloc": 44, "wc_l": 77, "role": "FTP server"}
+    ],
+    "python_sloc_total": 1083,
+    "yaml": [
+      {"file": "deploy/base/deployment-a.yaml", "lines": 83},
+      {"file": "deploy/base/service.yaml", "lines": 14},
+      {"file": "deploy/base/deployment-b.yaml", "lines": 85},
+      {"file": "deploy/components/a-from-snapshot/*.yaml", "lines": 30},
+      {"file": "controller/{deployment,rbac,kustomization}.yaml", "lines": 111},
+      {"file": "deploy/model-store/*.yaml", "lines": 119}
+    ]
+  },
+  "known_earlier": {
+    "note": "values measured before this run, repeated here only to keep the inputs of the level table in one place",
+    "a_training_peak_mib": {"value": 1290, "source": "docs/04-usluga.md"},
+    "empty_container_start_s": {"value": 2.7, "source": "docs/04-usluga.md (docker run -> /healthz 200)"},
+    "f1_downtime_median_s": {"zero": 13.7, "cold": 4.75, "warm": 1.0, "hot": 0.0, "source": "results/processed/F1_stages.csv"},
+    "zero_data_and_training_s": {"value": 7.9, "source": "docs/07-pomiary.md"},
+    "first_version_whole_container_cold_s": {"value": 7.6, "source": "docs/01-srodowisko.md (dummy model, image pulled by digest)"}
+  }
+}
