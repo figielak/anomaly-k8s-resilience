@@ -6,7 +6,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)
 
 .PHONY: cluster ftp-image ftp ftp-e2e env-image env-size env-smoke controller-image \
         train deploy-cold deploy-warm deploy-hot undeploy status load-b \
-        experiment stages plots verify report report-clean slides \
+        experiment stages plots verify report report-clean \
         _check-images _check-controller-image _check-snapshot
 
 cluster:            ## kind cluster "ad" + local registry + metrics-server
