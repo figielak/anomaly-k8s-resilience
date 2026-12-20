@@ -35,6 +35,10 @@ ftp-e2e:            ## publish a snapshot from one pod, fetch it in another (SNA
 ENV_SRC := service/app service/Dockerfile service/Dockerfile.dockerignore service/requirements.txt \
            model/__init__.py model/ae.py model/preprocess.py model/snapshot.py model/snapshot_io.py model/train.py
 ENV_IMG := $(REG)/ad-env:$(GIT_SHA)
+# The image the cluster runs: digest pinned in deploy/base by env-image. Used by env-size and
+# env-smoke, so they keep working after later commits (ENV_IMG names only an image built at HEAD).
+ENV_DIGEST = $(shell grep 'set by make env-image' deploy/base/kustomization.yaml | grep -o 'sha256:[0-9a-f]*')
+ENV_PINNED = $(REG)/ad-env@$(ENV_DIGEST)
 
 # Build and push the environment image (no weights), check that, report its size and pin
 # its digest in deploy/base. Refuses uncommitted code: the tag must describe the image.
@@ -56,13 +60,13 @@ env-image:
 # Image size as a node sees it: compressed layers pulled from the registry, and the
 # unpacked size per part (largest Python packages first).
 env-size:
-	@D=$$(grep -o 'sha256:[0-9a-f]* # set by make env-image' deploy/base/kustomization.yaml | cut -d' ' -f1); \
+	@D=$(ENV_DIGEST); \
 	  curl -s -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json" \
 	    http://$(REG)/v2/ad-env/manifests/$$D | python3 -c "import json,sys,urllib.request as u; \
 	m=json.load(sys.stdin); \
 	m=m if 'layers' in m else json.load(u.urlopen(u.Request('http://$(REG)/v2/ad-env/manifests/'+[x['digest'] for x in m['manifests'] if x.get('platform',{}).get('architecture')=='amd64'][0], headers={'Accept':'application/vnd.oci.image.manifest.v1+json'}))); \
 	print('pulled by a node (compressed layers): %.0f MB' % (sum(l['size'] for l in m['layers'])/1e6))"
-	@docker run --rm --entrypoint sh $(ENV_IMG) -c 'echo "unpacked (MB):"; du -sm / --exclude=/proc --exclude=/sys 2>/dev/null | sed "s|/$$| whole image|"; \
+	@docker run --rm --entrypoint sh $(ENV_PINNED) -c 'echo "unpacked (MB):"; du -sm / --exclude=/proc --exclude=/sys 2>/dev/null | sed "s|/$$| whole image|"; \
 	  du -sm /usr/local /opt/venv /app; cd /opt/venv/lib/python3.12/site-packages && du -sm * | sort -rn | head -6'
 
 # Start the image locally as an empty container B and time `docker run` -> /healthz 200
@@ -70,7 +74,7 @@ env-size:
 env-smoke:
 	@docker container rm --force ad-env-smoke >/dev/null 2>&1 || true
 	@t0=$$(date +%s.%N); \
-	  docker run -d --name ad-env-smoke -p 18000:8000 -e ROLE=b -e LOAD_ON_START=0 $(ENV_IMG) >/dev/null; \
+	  docker run -d --name ad-env-smoke -p 18000:8000 -e ROLE=b -e LOAD_ON_START=0 $(ENV_PINNED) >/dev/null; \
 	  until curl -sf localhost:18000/healthz >/dev/null; do sleep 0.05; done; \
 	  t1=$$(date +%s.%N); echo "docker run -> /healthz 200: $$(echo "$$t1 - $$t0" | bc) s"; \
 	  echo "healthz: $$(curl -s localhost:18000/healthz)"; \
