@@ -12,5 +12,5 @@ Liczby podane w dokumentach pochodzą ze skryptów w `analysis/` i `data/` oraz 
 | [05-magazyn-migawek.md](05-magazyn-migawek.md) | serwer FTP z migawkami: budowa, konta, publikacja bez stanów pośrednich, tryb pasywny, pomiar |
 | [06-strategie.md](06-strategie.md) | strategie odtworzenia zero/cold/warm/hot, failover-controller, wdrożenie |
 | [07-pomiary.md](07-pomiary.md) | eksperyment awarii: reset, prober, watcher, pliki wyników, etapy przestoju; równoważność A i B |
-| [08-awarie.md](08-awarie.md) | katalog awarii F1–F6, F-SHA, F-VER, F-FTP, F5: wywołanie, watchdog, oczekiwana reakcja; symulator ruchu |
+| [08-awarie.md](08-awarie.md) | katalog awarii F1–F6, F-SHA, F-VER, F-FTP, F5: wywołanie, watchdog, oczekiwana reakcja; symulator ruchu; wyniki F3, F4, F-SHA, F5 |
 | [zrodla.md](zrodla.md) | literatura i dokumentacja (wpisy BibTeX) |

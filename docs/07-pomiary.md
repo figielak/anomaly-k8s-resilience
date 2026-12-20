@@ -62,6 +62,16 @@ samym jądrze co host, więc czasy z probera, watchera i podów można odejmowa�
 
 Wynik: tabela dla każdego powtórzenia, mediany dla każdej strategii i plik `results/processed/<AWARIA>_stages.csv`.
 
+## Odrzucone powtórzenia
+
+Surowe pliki pomiarów nigdy nie są poprawiane ani usuwane. Jeśli powtórzenie okazuje się niepoprawne (np. zakłócenie
+po stronie hosta), jego nazwa i powód trafiają do `results/rejected.csv`, a w jego miejsce wykonuje się dodatkowe
+powtórzenie z kolejnym numerem. `make stages` pomija pliki z tej listy i wypisuje powód.
+
+Obecnie odrzucone jest jedno powtórzenie, `F4_hot_r07`: w trakcie pomiaru komputer z klastrem przeszedł w uśpienie.
+Zegar ścienny przesunął się o 21 minut, a zegar monotoniczny (który nie liczy czasu uśpienia) tylko o 111 s; prober
+i watcher nie zapisały nic od 16. do 128. sekundy po awarii.
+
 ## Równoważność modelu w A i w B
 
 Pytanie: czy model po przeniesieniu daje dokładnie te same wyniki co oryginał?

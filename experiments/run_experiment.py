@@ -253,7 +253,8 @@ def f_store(cmd: str):
     def inject(ctx: Ctx) -> dict:
         ctx.state["store"] = True
         damage = store_fault(cmd)
-        return {"method": f"store_fault {cmd} + F1", "store": damage, **f1(ctx)}
+        # the description of this fault wins over the "method" of F1
+        return {**f1(ctx), "method": f"store_fault {cmd} + F1", "store": damage}
 
     return inject
 
@@ -276,9 +277,9 @@ def f_ftp(ctx: Ctx) -> dict:
     up.start()
     ctx.state["timer"] = up
     return {
+        **f1(ctx),
         "method": f"model-store scaled to 0, F1, store back after {ctx.args.store_down} s",
         "store_down_mono": store_down,
-        **f1(ctx),
     }
 
 

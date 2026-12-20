@@ -1,0 +1,2 @@
+file,reason
+F4_hot_r07.csv,"host suspended during the run: t_wall jumped 21 min while t_mono advanced 111 s; prober and watcher silent from +16 s to +128 s after the fault, liveness restart of A not observed"

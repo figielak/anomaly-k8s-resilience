@@ -90,3 +90,82 @@ make stages FAULT=F3
 być gotowy, kiedy i dlaczego jego kontener został restartowany (np. `OOMKilled`), które migawki odrzucono
 i z jakiego powodu, którą wersję ostatecznie wczytano, ile razy failover-controller albo sam pod ponawiał wczytanie, kiedy
 pojawił się alarm złych danych i jaka część błędnych żądań dostała 422.
+
+## Wyniki
+
+Mediany z `make stages`, czasy w sekundach od wstrzyknięcia awarii. Dla porównania przy usunięciu poda (F1) przestój
+wynosił: cold 4,75 s, warm 1,0 s, hot 0 s ([07-pomiary.md](07-pomiary.md)).
+
+### Brak pamięci (F3)
+
+| Strategia | Powtórzenia | Przestój | Zakres | A poza ruchem | Restart A | Ruch wraca |
+|---|---|---|---|---|---|---|
+| cold | 10 | 4,0 s | 3,8–5,1 s | 1,3 s | 1,6 s | 4,3 s (A z modelem) |
+| warm | 11 | 2,8 s | 2,2–3,7 s | 0,9 s | 1,5 s | 2,7 s (B z modelem po 2,1 s) |
+| hot | 10 | 0,25 s | 0–0,5 s | 1,2 s | 1,4 s | druga kopia cały czas w ruchu |
+
+We wszystkich powtórzeniach kontener zakończył się z powodem `OOMKilled` (kod 137): proces przekroczył limit 512 MiB
+i jądro go zabiło. Pierwsze nieudane żądanie pojawia się ok. 0,5 s po wywołaniu, czyli wtedy, gdy zajmowana pamięć
+dochodzi do limitu.
+
+Kubernetes restartuje ten sam kontener w tym samym podzie, bez tworzenia nowego poda. Dlatego cold odtwarza się
+tu nieco szybciej niż po usunięciu poda.
+
+W warm przestój jest dłuższy niż przy F1 (2,8 s wobec 1,0 s). Usunięcie poda failover-controller widzi od razu.
+Zabity kontener oznacza dla niego tylko, że A „przestał być gotowy”, a na taki sygnał controller czeka 1 s, żeby nie
+reagować na chwilowe zakłócenia. Wykrycie następuje więc po ok. 2 s: sonda gotowości (co 1 s) i ta 1 s
+oczekiwania.
+
+### Zawieszenie procesu (F4)
+
+| Strategia | Powtórzenia | Przestój | Zakres | A poza ruchem | Restart A | Ruch wraca |
+|---|---|---|---|---|---|---|
+| cold | 10 | 21,1 s | 19,5–24,5 s | 1,6 s | 18,4 s | 21,2 s (A z modelem) |
+| warm | 10 | 4,0 s | 3,6–4,2 s | 2,1 s | 18,1 s | 4,1 s (B z modelem po 3,3 s) |
+| hot | 9 | 0,6 s | 0,6–2,4 s | 2,2 s | 21,5 s | druga kopia cały czas w ruchu |
+
+Zawieszony proces nie kończy się sam. Wykrywają go dwie różne sondy:
+
+- **sonda gotowości** (`/readyz`, co 1 s, limit 1 s) po 1,5–2,5 s zdejmuje A z ruchu;
+- **sonda życia** (`/healthz`, co 5 s, 3 porażki) każe go zrestartować. Zawieszony proces nie reaguje na SIGTERM,
+  więc po kolejnych 5 s zostaje zabity sygnałem SIGKILL (kod 137). Restart następuje po ok. 17 s albo ok. 21,5 s,
+  zależnie od tego, w którym miejscu 5-sekundowego cyklu sondy nastąpiło zawieszenie.
+
+W cold nie ma kto przejąć ruchu, więc przestój to w praktyce czas do restartu i ponownego wczytania migawki: ok. 20 s.
+To największy przestój spośród awarii mierzonych w cold. Wynika z ustawień sondy życia, a nie z przenoszenia modelu,
+którego wczytanie trwa ok. 27 ms. Krótsza sonda życia skróciłaby przestój, ale zwiększyłaby ryzyko restartu
+kontenera, który jest tylko chwilowo przeciążony.
+
+W warm B przejmuje ruch po ok. 4 s i nie czeka na restart A. W hot przestój nie wynosi 0: zanim sonda gotowości
+zdejmie zawieszoną kopię z ruchu, część żądań trafia do niej i nie dostaje odpowiedzi.
+
+### Uszkodzona migawka (F-SHA)
+
+Najnowsza wersja migawki (`ae-v17`) ma zmieniony jeden bajt w `model.pt`, po czym pod A jest usuwany. Uszkodzenie
+pliku i usunięcie poda trwają razem ok. 0,6 s; czasy liczone są od początku tej operacji.
+
+| Strategia | Powtórzenia | Przestój | Zakres | Odrzucona wersja | Wczytana wersja | Wczytanie migawki w nowym A |
+|---|---|---|---|---|---|---|
+| cold | 5 | 3,5 s | 3,4–3,6 s | `ae-v17` (SHA-256) | `ae-v16` | 33 ms |
+| warm | 6 | 1,0 s | 0,9–2,2 s | `ae-v17` (SHA-256) w B i w nowym A | `ae-v16` | 34 ms |
+
+We wszystkich powtórzeniach uszkodzona wersja została odrzucona już przy sprawdzaniu sum SHA-256, przed wczytaniem wag.
+Kontener wczytał wtedy poprzednią poprawną wersję i dopiero z nią zgłosił gotowość. Uszkodzony model nie obsłużył
+ani jednego żądania.
+
+Przestój nie jest dłuższy niż przy zwykłym usunięciu poda. W cold jest nawet krótszy (3,5 s wobec 4,75 s), ale
+różnica mieści się w okresie sondy startowej (1 s), od której zależy, kiedy gotowy kontener zostanie zauważony.
+W warm dwa powtórzenia z przestojem ok. 2,2 s mają tę samą przyczynę co przy F1: kube-proxy przepisuje reguły ruchu
+najwyżej raz na sekundę. Odrzucenie
+i wczytanie starszej wersji wydłuża samo ładowanie o kilka milisekund (33 ms wobec 26 ms przy F1). Ceną jest to,
+że usługa działa na starszym modelu, dopóki nie zostanie opublikowana nowa poprawna wersja; zdarzenie
+`snapshot_rejected` w logach pozwala to zauważyć.
+
+### Błędne dane (F5)
+
+W pierwszym powtórzeniu (strategia warm) symulator przez 30 s wysyłał 10 błędnych żądań na sekundę:
+
+- wszystkie błędne żądania dostały odpowiedź 422, łącznie z pustą treścią i treścią, która nie jest JSON-em;
+- alarm `bad_input_alarm` pojawił się 5,3 s po rozpoczęciu;
+- prober z poprawnymi rekordami nie stracił ani jednego żądania;
+- kontener A nie został zrestartowany, a failover-controller nie zareagował.

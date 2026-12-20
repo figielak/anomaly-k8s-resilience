@@ -30,6 +30,8 @@ Columns of the other faults (M7):
     sim_422           F5: share of the simulator's bad requests answered with 422
 
 Rows: results/processed/<FAULT>_stages.csv; printed: per-run table and medians.
+Runs listed in results/rejected.csv (file, reason) are skipped: the raw files stay untouched,
+the reason is kept next to them.
 
     python3 analysis/stages.py              # F1
     python3 analysis/stages.py --fault F1 --strategies warm hot
@@ -52,6 +54,7 @@ sys.path.insert(0, str(ROOT))
 from analysis.metrics import compute
 
 RAW = ROOT / "results" / "raw"
+REJECTED = ROOT / "results" / "rejected.csv"
 OUT = ROOT / "results" / "processed"
 ORDER = ("zero", "cold", "warm", "hot")
 COLS = (
@@ -194,6 +197,13 @@ def analyse(csv_path: Path) -> dict:
     return row
 
 
+def rejected() -> dict[str, str]:
+    if not REJECTED.exists():
+        return {}
+    with REJECTED.open(newline="") as f:
+        return {r["file"]: r["reason"] for r in csv.DictReader(f)}
+
+
 def fmt(v) -> str:
     return "-" if v is None else f"{v:.2f}" if isinstance(v, float) else str(v)
 
@@ -209,7 +219,11 @@ def main(argv: list[str] | None = None) -> int:
     pat = re.compile(rf"^{args.fault}_({'|'.join(args.strategies)})_r\d+\.csv$")
     files = sorted(f for f in RAW.iterdir() if pat.match(f.name))
     rows = []
+    skip = rejected()
     for f in files:
+        if f.name in skip:
+            print(f"rejected {f.name}: {skip[f.name]}", file=sys.stderr)
+            continue
         if not f.with_suffix(".jsonl").exists():
             continue  # older runs without events (Part 1)
         try:
@@ -228,13 +242,13 @@ def main(argv: list[str] | None = None) -> int:
         w.writerows(rows)
 
     cols = [c for c in COLS if any(r[c] is not None for r in rows)]
-    head = f"{'file':<24}" + "".join(f"{c:>17}" for c in cols)
+    head = f"{'file':<24}" + "".join(f" {c:>16}" for c in cols)
     print(head)
     for r in rows:
-        print(f"{r['file']:<24}" + "".join(f"{fmt(r[c]):>17}" for c in cols))
+        print(f"{r['file']:<24}" + "".join(f" {fmt(r[c]):>16}" for c in cols))
 
     print(f"\nmedians [s, a_load_ms in ms; text: most common] - {args.fault}")
-    print(f"{'strategy':<10}{'n':>4}" + "".join(f"{c:>17}" for c in cols))
+    print(f"{'strategy':<10}{'n':>4}" + "".join(f" {c:>16}" for c in cols))
     for s in [s for s in ORDER if s in args.strategies]:
         rs = [r for r in rows if r["strategy"] == s]
         if not rs:
@@ -248,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
                 med.append(Counter(vals).most_common(1)[0][0])
             else:
                 med.append(round(statistics.median(vals), 3))
-        print(f"{s:<10}{len(rs):>4}" + "".join(f"{fmt(v):>17}" for v in med))
+        print(f"{s:<10}{len(rs):>4}" + "".join(f" {fmt(v):>16}" for v in med))
     print(f"\n-> {out.relative_to(ROOT)}")
     return 0
 
