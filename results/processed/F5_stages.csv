@@ -1,0 +1,5 @@
+file,strategy,rep,downtime,first_fail,first_ok,no_endpoints,endpoints_back,detected,b_ready,a_scheduled,a_started,a_model_ready,a_load_ms,a_train_s,victim_not_ready,victim_restart,restart_reason,rejected,loaded_version,load_failures,start_retries,bad_alarm,sim_422
+F5_warm_r01.csv,warm,1,0.0,,,,,,,,,,,,,,,,,,,5.31,1.0
+F5_warm_r02.csv,warm,2,0.0,,,,,,,,,,,,,,,,,,,5.309,1.0
+F5_warm_r03.csv,warm,3,0.0,,,,,,,,,,,,,,,,,,,5.201,1.0
+F5_warm_r04.csv,warm,4,0.0,,,,,,,,,,,,,,,,,,,5.198,1.0

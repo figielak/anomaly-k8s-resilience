@@ -1,0 +1,59 @@
+{"t_wall": 1797773253.571138, "t_mono": 36664.927609, "event": "controller_start", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "namespace": "default", "a_selector": "app=ad,role=a", "b_selector": "app=ad,role=b", "b_port": 8000, "grace_s": 1.0, "model_uri": null, "load_timeout_s": 30.0, "retry_s": 1.0, "retry_max_s": 10.0, "tick_s": 0.1, "health_port": 8080, "source": "pod"}
+{"t_wall": 1797773254.511904, "t_mono": 36665.868379, "event": "process_start", "pod": "ad-b-5575895b76-lzztl", "role": "b", "process_start_unix": 1797773249.4010522, "mode": "wait", "source": "pod"}
+{"t_wall": 1797773254.552091, "t_mono": 36665.908568, "event": "process_start", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "process_start_unix": 1797773249.4008236, "mode": "load", "source": "pod"}
+{"t_wall": 1797773254.588223, "t_mono": 36665.944696, "event": "waiting_for_model", "pod": "ad-b-5575895b76-lzztl", "role": "b", "source": "pod"}
+{"t_wall": 1797773254.6538, "t_mono": 36666.010272, "event": "load_requested", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "startup", "source": "pod"}
+{"t_wall": 1797773254.654027, "t_mono": 36666.010497, "event": "download_start", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ref": "LATEST", "source": "pod"}
+{"t_wall": 1797773254.684089, "t_mono": 36666.040557, "event": "download_done", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 18.391, "resolve": 2.022, "download": 7.902, "verify_sha": 0.732}, "source": "pod"}
+{"t_wall": 1797773254.684666, "t_mono": 36666.041131, "event": "verify_sha_done", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 0.507, "source": "pod"}
+{"t_wall": 1797773254.687384, "t_mono": 36666.043848, "event": "verify_version_done", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 2.679, "source": "pod"}
+{"t_wall": 1797773254.692203, "t_mono": 36666.048669, "event": "weights_loaded", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 4.761, "source": "pod"}
+{"t_wall": 1797773254.774625, "t_mono": 36666.13109, "event": "canary_ok", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 82.348, "source": "pod"}
+{"t_wall": 1797773254.774712, "t_mono": 36666.131176, "event": "model_swapped", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+{"t_wall": 1797773254.77519, "t_mono": 36666.131655, "event": "model_ready", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "version": "ae-v17", "total_ms": 121.045, "since_process_start_s": 5.374, "vmhwm_kb": 262080, "vmrss_kb": 262080, "source": "pod"}
+{"t_wall": 1797773263.940941, "t_mono": 36675.297413, "event": "a_healthy", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "a_pods": ["ad-a-8ccbb7985-d4zkt"], "after_outage_ms": null, "source": "pod"}
+{"t_wall": 1797773270.18641, "t_mono": 36681.542884, "event": "endpoints", "source": "watcher", "ready": ["ad-a-8ccbb7985-d4zkt"], "n": 1}
+{"t_wall": 1797773270.187659, "t_mono": 36681.544129, "event": "pod_added", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "node": "ad-worker2", "started": true, "ready": true, "deleting": false, "restarts": 0, "phase": "Running"}
+{"t_wall": 1797773270.18771, "t_mono": 36681.544173, "event": "pod_scheduled", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "node": "ad-worker2"}
+{"t_wall": 1797773270.187722, "t_mono": 36681.544186, "event": "container_started", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "node": "ad-worker2"}
+{"t_wall": 1797773270.18774, "t_mono": 36681.544203, "event": "pod_ready", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a"}
+{"t_wall": 1797773270.190191, "t_mono": 36681.546687, "event": "pod_added", "source": "watcher", "pod": "ad-b-5575895b76-lzztl", "role": "b", "node": "ad-worker", "started": true, "ready": false, "deleting": false, "restarts": 0, "phase": "Running"}
+{"t_wall": 1797773270.190438, "t_mono": 36681.546913, "event": "pod_scheduled", "source": "watcher", "pod": "ad-b-5575895b76-lzztl", "role": "b", "node": "ad-worker"}
+{"t_wall": 1797773270.19062, "t_mono": 36681.54709, "event": "container_started", "source": "watcher", "pod": "ad-b-5575895b76-lzztl", "role": "b", "node": "ad-worker"}
+{"t_wall": 1797773270.192238, "t_mono": 36681.548724, "event": "pod_added", "source": "watcher", "pod": "failover-controller-744d7976b6-xjx8n", "role": "failover-controller", "node": "ad-control-plane", "started": true, "ready": true, "deleting": false, "restarts": 0, "phase": "Running"}
+{"t_wall": 1797773270.192418, "t_mono": 36681.548891, "event": "pod_scheduled", "source": "watcher", "pod": "failover-controller-744d7976b6-xjx8n", "role": "failover-controller", "node": "ad-control-plane"}
+{"t_wall": 1797773270.192514, "t_mono": 36681.548984, "event": "container_started", "source": "watcher", "pod": "failover-controller-744d7976b6-xjx8n", "role": "failover-controller", "node": "ad-control-plane"}
+{"t_wall": 1797773270.192649, "t_mono": 36681.549119, "event": "pod_ready", "source": "watcher", "pod": "failover-controller-744d7976b6-xjx8n", "role": "failover-controller"}
+{"t_wall": 1797773281.045946, "t_mono": 36692.40241, "event": "fault_injected", "source": "runner", "fault": "F3", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "node": "ad-worker2", "method": "POST /debug/leak?mb=1024 in A"}
+{"t_wall": 1797773281.741247, "t_mono": 36693.097761, "event": "a_unhealthy", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "reason": "a_not_ready", "a_pods": {"ad-a-8ccbb7985-d4zkt": {"ready": false, "deleting": false, "node": "ad-worker2"}}, "source": "pod"}
+{"t_wall": 1797773281.741991, "t_mono": 36693.09851, "event": "pod_not_ready", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a"}
+{"t_wall": 1797773281.765163, "t_mono": 36693.12168, "event": "endpoints", "source": "watcher", "ready": [], "n": 0}
+{"t_wall": 1797773282.324306, "t_mono": 36693.680781, "event": "container_restarted", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "restarts": 1, "reason": "OOMKilled", "exit_code": 137}
+{"t_wall": 1797773282.827384, "t_mono": 36694.18385, "event": "failover_detected", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "reason": "a_not_ready", "since_unhealthy_ms": 1086.2, "grace_s": 1.0, "source": "pod"}
+{"t_wall": 1797773282.836992, "t_mono": 36694.193458, "event": "failover_triggered", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "b_pod": "ad-b-5575895b76-lzztl", "b_ip": "10.244.1.58", "uri": null, "attempt": 1, "source": "pod"}
+{"t_wall": 1797773282.851933, "t_mono": 36694.208406, "event": "load_requested", "pod": "ad-b-5575895b76-lzztl", "role": "b", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "admin", "source": "pod"}
+{"t_wall": 1797773282.852104, "t_mono": 36694.208572, "event": "download_start", "pod": "ad-b-5575895b76-lzztl", "role": "b", "ref": "LATEST", "source": "pod"}
+{"t_wall": 1797773282.868489, "t_mono": 36694.224954, "event": "download_done", "pod": "ad-b-5575895b76-lzztl", "role": "b", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 10.432, "resolve": 0.834, "download": 4.204, "verify_sha": 0.46}, "source": "pod"}
+{"t_wall": 1797773282.868882, "t_mono": 36694.225345, "event": "verify_sha_done", "pod": "ad-b-5575895b76-lzztl", "role": "b", "ms": 0.343, "source": "pod"}
+{"t_wall": 1797773282.87024, "t_mono": 36694.226703, "event": "verify_version_done", "pod": "ad-b-5575895b76-lzztl", "role": "b", "ms": 1.335, "source": "pod"}
+{"t_wall": 1797773282.873753, "t_mono": 36694.230217, "event": "weights_loaded", "pod": "ad-b-5575895b76-lzztl", "role": "b", "ms": 3.487, "source": "pod"}
+{"t_wall": 1797773282.886589, "t_mono": 36694.243054, "event": "canary_ok", "pod": "ad-b-5575895b76-lzztl", "role": "b", "ms": 12.79, "source": "pod"}
+{"t_wall": 1797773282.886663, "t_mono": 36694.243127, "event": "model_swapped", "pod": "ad-b-5575895b76-lzztl", "role": "b", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+{"t_wall": 1797773282.886922, "t_mono": 36694.243387, "event": "model_ready", "pod": "ad-b-5575895b76-lzztl", "role": "b", "version": "ae-v17", "total_ms": 34.852, "since_process_start_s": 33.486, "vmhwm_kb": 263500, "vmrss_kb": 263500, "source": "pod"}
+{"t_wall": 1797773282.887763, "t_mono": 36694.244228, "event": "failover_done", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "b_pod": "ad-b-5575895b76-lzztl", "attempt": 1, "http_ms": 50.732, "version": "ae-v17", "b_total_ms": 34.852, "fallback": false, "source": "pod"}
+{"t_wall": 1797773283.680526, "t_mono": 36695.037097, "event": "pod_ready", "source": "watcher", "pod": "ad-b-5575895b76-lzztl", "role": "b"}
+{"t_wall": 1797773283.696564, "t_mono": 36695.053055, "event": "endpoints", "source": "watcher", "ready": ["ad-b-5575895b76-lzztl"], "n": 1}
+{"t_wall": 1797773284.702401, "t_mono": 36696.058871, "event": "process_start", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "process_start_unix": 1797773282.251896, "mode": "load", "source": "pod"}
+{"t_wall": 1797773284.740395, "t_mono": 36696.096863, "event": "load_requested", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "startup", "source": "pod"}
+{"t_wall": 1797773284.740679, "t_mono": 36696.097148, "event": "download_start", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ref": "LATEST", "source": "pod"}
+{"t_wall": 1797773284.757305, "t_mono": 36696.113771, "event": "download_done", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 10.139, "resolve": 0.775, "download": 4.678, "verify_sha": 0.396}, "source": "pod"}
+{"t_wall": 1797773284.757684, "t_mono": 36696.114148, "event": "verify_sha_done", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 0.333, "source": "pod"}
+{"t_wall": 1797773284.759848, "t_mono": 36696.116311, "event": "verify_version_done", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 2.142, "source": "pod"}
+{"t_wall": 1797773284.764127, "t_mono": 36696.120593, "event": "weights_loaded", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 4.251, "source": "pod"}
+{"t_wall": 1797773284.83777, "t_mono": 36696.194236, "event": "canary_ok", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "ms": 73.576, "source": "pod"}
+{"t_wall": 1797773284.837897, "t_mono": 36696.194363, "event": "model_swapped", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+{"t_wall": 1797773284.838574, "t_mono": 36696.195041, "event": "model_ready", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "version": "ae-v17", "total_ms": 97.703, "since_process_start_s": 2.586, "vmhwm_kb": 262568, "vmrss_kb": 262568, "source": "pod"}
+{"t_wall": 1797773285.580184, "t_mono": 36696.936693, "event": "container_started", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a", "node": "ad-worker2"}
+{"t_wall": 1797773285.607886, "t_mono": 36696.964359, "event": "pod_ready", "source": "watcher", "pod": "ad-a-8ccbb7985-d4zkt", "role": "a"}
+{"t_wall": 1797773285.6197, "t_mono": 36696.976207, "event": "endpoints", "source": "watcher", "ready": ["ad-a-8ccbb7985-d4zkt", "ad-b-5575895b76-lzztl"], "n": 2}
+{"t_wall": 1797773285.664424, "t_mono": 36697.020905, "event": "a_healthy", "pod": "failover-controller-744d7976b6-xjx8n", "role": "controller", "a_pods": ["ad-a-8ccbb7985-d4zkt"], "after_outage_ms": 3923.2, "source": "pod"}

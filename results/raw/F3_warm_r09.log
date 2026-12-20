@@ -1,0 +1,517 @@
+### reset: make deploy-warm (35.9 s)
+kubectl delete deploy -l 'app in (ad,failover-controller)' --ignore-not-found --wait
+deployment.apps "ad-a" deleted from default namespace
+deployment.apps "ad-b" deleted from default namespace
+deployment.apps "failover-controller" deleted from default namespace
+kubectl delete serviceaccount,role,rolebinding,clusterrole,clusterrolebinding \
+  -l ad-strategy --ignore-not-found --wait
+serviceaccount "failover-controller" deleted from default namespace
+role.rbac.authorization.k8s.io "failover-controller" deleted from default namespace
+rolebinding.rbac.authorization.k8s.io "failover-controller" deleted from default namespace
+clusterrole.rbac.authorization.k8s.io "failover-controller-nodes" deleted
+clusterrolebinding.rbac.authorization.k8s.io "failover-controller-nodes" deleted
+pod/ad-a-8ccbb7985-2q7h2 condition met
+pod/ad-b-5575895b76-6krpk condition met
+pod/failover-controller-744d7976b6-sl24z condition met
+kubectl apply -k deploy/overlays/warm
+serviceaccount/failover-controller created
+role.rbac.authorization.k8s.io/failover-controller created
+clusterrole.rbac.authorization.k8s.io/failover-controller-nodes created
+rolebinding.rbac.authorization.k8s.io/failover-controller created
+clusterrolebinding.rbac.authorization.k8s.io/failover-controller-nodes created
+service/ad unchanged
+deployment.apps/ad-a created
+deployment.apps/ad-b created
+deployment.apps/failover-controller created
+kubectl rollout status deploy/failover-controller --timeout=120s
+Waiting for deployment "failover-controller" rollout to finish: 0 of 1 updated replicas are available...
+deployment "failover-controller" successfully rolled out
+kubectl wait --for=condition=Ready pod -l app=ad,role=a --timeout=300s
+pod/ad-a-8ccbb7985-n8m2t condition met
+kubectl wait --for=jsonpath='{.status.containerStatuses[0].started}'=true pod -l app=ad,role=b --timeout=120s
+pod/ad-b-5575895b76-v29bw condition met
+
+### logs before fault: ad-a-8ccbb7985-n8m2t
+{"t_wall": 1797773584.773587, "t_mono": 36996.130058, "event": "process_start", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "process_start_unix": 1797773582.023084, "mode": "load"}
+2026-12-20 13:33:04,795 WARNING ad.service: DEBUG_FAULTS=1: fault injection endpoints /debug/* are ENABLED
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+{"t_wall": 1797773584.812137, "t_mono": 36996.168607, "event": "load_requested", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "startup"}
+INFO:     Application startup complete.
+{"t_wall": 1797773584.812496, "t_mono": 36996.168965, "event": "download_start", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ref": "LATEST"}
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+{"t_wall": 1797773584.829669, "t_mono": 36996.186134, "event": "download_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 10.95, "resolve": 1.123, "download": 4.176, "verify_sha": 0.427}}
+{"t_wall": 1797773584.830046, "t_mono": 36996.18651, "event": "verify_sha_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 0.324}
+{"t_wall": 1797773584.832254, "t_mono": 36996.188717, "event": "verify_version_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 2.185}
+{"t_wall": 1797773584.835767, "t_mono": 36996.192231, "event": "weights_loaded", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 3.485}
+{"t_wall": 1797773584.844046, "t_mono": 36996.200511, "event": "canary_ok", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 8.241}
+{"t_wall": 1797773584.844117, "t_mono": 36996.200581, "event": "model_swapped", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+2026-12-20 13:33:04,844 INFO ad.holder: model ae-v17 loaded from model-store:21/snapshots/ae-v17 (previous: None)
+{"t_wall": 1797773584.844735, "t_mono": 36996.2012, "event": "model_ready", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "total_ms": 32.101, "since_process_start_s": 2.822, "vmhwm_kb": 262112, "vmrss_kb": 262112}
+
+### logs before fault: ad-b-5575895b76-v29bw
+{"t_wall": 1797773584.784097, "t_mono": 36996.140568, "event": "process_start", "pod": "ad-b-5575895b76-v29bw", "role": "b", "process_start_unix": 1797773582.0635664, "mode": "wait"}
+2026-12-20 13:33:04,808 WARNING ad.service: DEBUG_FAULTS=1: fault injection endpoints /debug/* are ENABLED
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+{"t_wall": 1797773584.823915, "t_mono": 36996.180383, "event": "waiting_for_model", "pod": "ad-b-5575895b76-v29bw", "role": "b"}
+2026-12-20 13:33:04,823 INFO ad.service: no model: waiting for POST /admin/load-model
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+
+### logs before fault: failover-controller-744d7976b6-sbnt4
+{"t_wall": 1797773584.717722, "t_mono": 36996.074192, "event": "controller_start", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "namespace": "default", "a_selector": "app=ad,role=a", "b_selector": "app=ad,role=b", "b_port": 8000, "grace_s": 1.0, "model_uri": null, "load_timeout_s": 30.0, "retry_s": 1.0, "retry_max_s": 10.0, "tick_s": 0.1, "health_port": 8080}
+{"t_wall": 1797773589.013098, "t_mono": 37000.36957, "event": "a_healthy", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "a_pods": ["ad-a-8ccbb7985-n8m2t"], "after_outage_ms": null}
+
+### logs after run: ad-a-8ccbb7985-n8m2t
+{"t_wall": 1797773612.828737, "t_mono": 37024.185221, "event": "process_start", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "process_start_unix": 1797773606.9252002, "mode": "load"}
+2026-12-20 13:33:32,865 WARNING ad.service: DEBUG_FAULTS=1: fault injection endpoints /debug/* are ENABLED
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+{"t_wall": 1797773612.883881, "t_mono": 37024.240348, "event": "load_requested", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "startup"}
+{"t_wall": 1797773612.883982, "t_mono": 37024.240446, "event": "download_start", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ref": "LATEST"}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+{"t_wall": 1797773612.905191, "t_mono": 37024.261659, "event": "download_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 13.0, "resolve": 0.923, "download": 5.797, "verify_sha": 0.534}}
+{"t_wall": 1797773612.905623, "t_mono": 37024.262087, "event": "verify_sha_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 0.372}
+{"t_wall": 1797773612.907845, "t_mono": 37024.264308, "event": "verify_version_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 2.195}
+{"t_wall": 1797773612.924324, "t_mono": 37024.280789, "event": "weights_loaded", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 16.446}
+{"t_wall": 1797773612.930929, "t_mono": 37024.287395, "event": "canary_ok", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 6.554}
+{"t_wall": 1797773612.93101, "t_mono": 37024.287474, "event": "model_swapped", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+2026-12-20 13:33:32,931 INFO ad.holder: model ae-v17 loaded from model-store:21/snapshots/ae-v17 (previous: None)
+{"t_wall": 1797773612.931621, "t_mono": 37024.288087, "event": "model_ready", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "total_ms": 47.26, "since_process_start_s": 6.006, "vmhwm_kb": 261916, "vmrss_kb": 261916}
+
+### previous container: ad-a-8ccbb7985-n8m2t
+{"t_wall": 1797773584.773587, "t_mono": 36996.130058, "event": "process_start", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "process_start_unix": 1797773582.023084, "mode": "load"}
+2026-12-20 13:33:04,795 WARNING ad.service: DEBUG_FAULTS=1: fault injection endpoints /debug/* are ENABLED
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+{"t_wall": 1797773584.812137, "t_mono": 36996.168607, "event": "load_requested", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "startup"}
+INFO:     Application startup complete.
+{"t_wall": 1797773584.812496, "t_mono": 36996.168965, "event": "download_start", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ref": "LATEST"}
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+{"t_wall": 1797773584.829669, "t_mono": 36996.186134, "event": "download_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 10.95, "resolve": 1.123, "download": 4.176, "verify_sha": 0.427}}
+{"t_wall": 1797773584.830046, "t_mono": 36996.18651, "event": "verify_sha_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 0.324}
+{"t_wall": 1797773584.832254, "t_mono": 36996.188717, "event": "verify_version_done", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 2.185}
+{"t_wall": 1797773584.835767, "t_mono": 36996.192231, "event": "weights_loaded", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 3.485}
+{"t_wall": 1797773584.844046, "t_mono": 36996.200511, "event": "canary_ok", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "ms": 8.241}
+{"t_wall": 1797773584.844117, "t_mono": 36996.200581, "event": "model_swapped", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+2026-12-20 13:33:04,844 INFO ad.holder: model ae-v17 loaded from model-store:21/snapshots/ae-v17 (previous: None)
+{"t_wall": 1797773584.844735, "t_mono": 36996.2012, "event": "model_ready", "pod": "ad-a-8ccbb7985-n8m2t", "role": "a", "version": "ae-v17", "total_ms": 32.101, "since_process_start_s": 2.822, "vmhwm_kb": 262112, "vmrss_kb": 262112}
+
+### logs after run: ad-b-5575895b76-v29bw
+{"t_wall": 1797773584.784097, "t_mono": 36996.140568, "event": "process_start", "pod": "ad-b-5575895b76-v29bw", "role": "b", "process_start_unix": 1797773582.0635664, "mode": "wait"}
+2026-12-20 13:33:04,808 WARNING ad.service: DEBUG_FAULTS=1: fault injection endpoints /debug/* are ENABLED
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+{"t_wall": 1797773584.823915, "t_mono": 36996.180383, "event": "waiting_for_model", "pod": "ad-b-5575895b76-v29bw", "role": "b"}
+2026-12-20 13:33:04,823 INFO ad.service: no model: waiting for POST /admin/load-model
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+{"t_wall": 1797773607.626344, "t_mono": 37018.982812, "event": "load_requested", "pod": "ad-b-5575895b76-v29bw", "role": "b", "uri": "ftp://model-store:21/snapshots/LATEST", "reason": "admin"}
+{"t_wall": 1797773607.626475, "t_mono": 37018.982941, "event": "download_start", "pod": "ad-b-5575895b76-v29bw", "role": "b", "ref": "LATEST"}
+{"t_wall": 1797773607.644142, "t_mono": 37019.000607, "event": "download_done", "pod": "ad-b-5575895b76-v29bw", "role": "b", "version": "ae-v17", "bytes": 146432, "attempts": 1, "timings_ms": {"connect": 10.307, "resolve": 0.931, "download": 5.46, "verify_sha": 0.525}}
+{"t_wall": 1797773607.644523, "t_mono": 37019.000987, "event": "verify_sha_done", "pod": "ad-b-5575895b76-v29bw", "role": "b", "ms": 0.332}
+{"t_wall": 1797773607.64593, "t_mono": 37019.002393, "event": "verify_version_done", "pod": "ad-b-5575895b76-v29bw", "role": "b", "ms": 1.374}
+{"t_wall": 1797773607.649462, "t_mono": 37019.005926, "event": "weights_loaded", "pod": "ad-b-5575895b76-v29bw", "role": "b", "ms": 3.502}
+{"t_wall": 1797773607.710673, "t_mono": 37019.067141, "event": "canary_ok", "pod": "ad-b-5575895b76-v29bw", "role": "b", "ms": 61.162}
+{"t_wall": 1797773607.710786, "t_mono": 37019.06725, "event": "model_swapped", "pod": "ad-b-5575895b76-v29bw", "role": "b", "version": "ae-v17", "previous": null, "source": "model-store:21/snapshots/ae-v17", "threshold": 0.007686122320592403}
+2026-12-20 13:33:27,710 INFO ad.holder: model ae-v17 loaded from model-store:21/snapshots/ae-v17 (previous: None)
+{"t_wall": 1797773607.711085, "t_mono": 37019.06755, "event": "model_ready", "pod": "ad-b-5575895b76-v29bw", "role": "b", "version": "ae-v17", "total_ms": 84.579, "since_process_start_s": 25.647, "vmhwm_kb": 263320, "vmrss_kb": 263320}
+
+### logs after run: failover-controller-744d7976b6-sbnt4
+{"t_wall": 1797773584.717722, "t_mono": 36996.074192, "event": "controller_start", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "namespace": "default", "a_selector": "app=ad,role=a", "b_selector": "app=ad,role=b", "b_port": 8000, "grace_s": 1.0, "model_uri": null, "load_timeout_s": 30.0, "retry_s": 1.0, "retry_max_s": 10.0, "tick_s": 0.1, "health_port": 8080}
+{"t_wall": 1797773589.013098, "t_mono": 37000.36957, "event": "a_healthy", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "a_pods": ["ad-a-8ccbb7985-n8m2t"], "after_outage_ms": null}
+{"t_wall": 1797773606.587385, "t_mono": 37017.943862, "event": "a_unhealthy", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "reason": "a_not_ready", "a_pods": {"ad-a-8ccbb7985-n8m2t": {"ready": false, "deleting": false, "node": "ad-worker2"}}}
+{"t_wall": 1797773607.590033, "t_mono": 37018.9465, "event": "failover_detected", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "reason": "a_not_ready", "since_unhealthy_ms": 1002.6, "grace_s": 1.0}
+{"t_wall": 1797773607.600397, "t_mono": 37018.956868, "event": "failover_triggered", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "b_pod": "ad-b-5575895b76-v29bw", "b_ip": "10.244.1.61", "uri": null, "attempt": 1}
+{"t_wall": 1797773607.712169, "t_mono": 37019.068638, "event": "failover_done", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "b_pod": "ad-b-5575895b76-v29bw", "attempt": 1, "http_ms": 111.656, "version": "ae-v17", "b_total_ms": 84.579, "fallback": false}
+{"t_wall": 1797773613.626865, "t_mono": 37024.983353, "event": "a_healthy", "pod": "failover-controller-744d7976b6-sbnt4", "role": "controller", "a_pods": ["ad-a-8ccbb7985-n8m2t"], "after_outage_ms": 7039.4}
+
+### kubectl get events
+LAST SEEN   TYPE      REASON              OBJECT                                      MESSAGE
+33m         Normal    Killing             pod/ad-a-564c98b6bc-m74bg                   Stopping container ad
+33m         Normal    Killing             pod/ad-b-5575895b76-h5wqc                   Stopping container ad
+33m         Warning   Unhealthy           pod/ad-a-564c98b6bc-m74bg                   Readiness probe failed: Get "http://10.244.2.74:8000/readyz": dial tcp 10.244.2.74:8000: connect: connection refused
+33m         Warning   Unhealthy           pod/ad-b-5575895b76-h5wqc                   Readiness probe failed: Get "http://10.244.1.50:8000/readyz": dial tcp 10.244.1.50:8000: connect: connection refused
+33m         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+33m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-llns5
+33m         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+33m         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-h4b4w
+33m         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-ql7qx
+33m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+33m         Normal    Scheduled           pod/ad-a-8ccbb7985-llns5                    Successfully assigned default/ad-a-8ccbb7985-llns5 to ad-worker
+33m         Normal    Scheduled           pod/failover-controller-744d7976b6-h4b4w    Successfully assigned default/failover-controller-744d7976b6-h4b4w to ad-control-plane
+33m         Normal    Scheduled           pod/ad-b-5575895b76-ql7qx                   Successfully assigned default/ad-b-5575895b76-ql7qx to ad-worker2
+33m         Normal    Started             pod/ad-b-5575895b76-ql7qx                   Container started
+33m         Normal    Started             pod/failover-controller-744d7976b6-h4b4w    Container started
+33m         Normal    Created             pod/failover-controller-744d7976b6-h4b4w    Container created
+33m         Normal    Pulled              pod/ad-b-5575895b76-ql7qx                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+33m         Normal    Created             pod/ad-b-5575895b76-ql7qx                   Container created
+33m         Normal    Pulled              pod/failover-controller-744d7976b6-h4b4w    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+33m         Warning   Unhealthy           pod/ad-b-5575895b76-ql7qx                   Startup probe failed: Get "http://10.244.2.75:8000/healthz": dial tcp 10.244.2.75:8000: connect: connection refused
+32m         Warning   Unhealthy           pod/ad-b-5575895b76-ql7qx                   Readiness probe failed: HTTP probe failed with statuscode: 503
+32m         Warning   Unhealthy           pod/ad-a-8ccbb7985-llns5                    Readiness probe failed: Get "http://10.244.1.51:8000/readyz": read tcp 10.244.1.1:38910->10.244.1.51:8000: read: connection reset by peer
+32m         Normal    Pulled              pod/ad-a-8ccbb7985-llns5                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+32m         Normal    Created             pod/ad-a-8ccbb7985-llns5                    Container created
+32m         Normal    Started             pod/ad-a-8ccbb7985-llns5                    Container started
+32m         Warning   Unhealthy           pod/ad-a-8ccbb7985-llns5                    Startup probe failed: Get "http://10.244.1.51:8000/healthz": dial tcp 10.244.1.51:8000: connect: connection refused
+31m         Normal    Killing             pod/failover-controller-744d7976b6-h4b4w    Stopping container controller
+31m         Normal    Killing             pod/ad-b-5575895b76-ql7qx                   Stopping container ad
+31m         Warning   Unhealthy           pod/ad-a-8ccbb7985-llns5                    Readiness probe failed: Get "http://10.244.1.51:8000/readyz": dial tcp 10.244.1.51:8000: connect: connection refused
+31m         Normal    Killing             pod/ad-a-8ccbb7985-llns5                    Stopping container ad
+31m         Normal    Scheduled           pod/ad-a-8ccbb7985-8hm6m                    Successfully assigned default/ad-a-8ccbb7985-8hm6m to ad-worker2
+31m         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-m82ck
+31m         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-nnhld
+31m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+31m         Normal    Scheduled           pod/failover-controller-744d7976b6-nnhld    Successfully assigned default/failover-controller-744d7976b6-nnhld to ad-control-plane
+31m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-8hm6m
+31m         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+31m         Normal    Scheduled           pod/ad-b-5575895b76-m82ck                   Successfully assigned default/ad-b-5575895b76-m82ck to ad-worker
+31m         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+31m         Normal    Created             pod/ad-b-5575895b76-m82ck                   Container created
+31m         Normal    Started             pod/ad-b-5575895b76-m82ck                   Container started
+31m         Normal    Pulled              pod/ad-b-5575895b76-m82ck                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+31m         Normal    Pulled              pod/ad-a-8ccbb7985-8hm6m                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+31m         Normal    Created             pod/ad-a-8ccbb7985-8hm6m                    Container created
+31m         Normal    Pulled              pod/failover-controller-744d7976b6-nnhld    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+31m         Normal    Created             pod/failover-controller-744d7976b6-nnhld    Container created
+31m         Normal    Started             pod/failover-controller-744d7976b6-nnhld    Container started
+31m         Normal    Started             pod/ad-a-8ccbb7985-8hm6m                    Container started
+31m         Warning   Unhealthy           pod/ad-a-8ccbb7985-8hm6m                    Startup probe failed: Get "http://10.244.2.76:8000/healthz": dial tcp 10.244.2.76:8000: connect: connection refused
+31m         Warning   Unhealthy           pod/ad-b-5575895b76-m82ck                   Startup probe failed: Get "http://10.244.1.52:8000/healthz": dial tcp 10.244.1.52:8000: connect: connection refused
+31m         Warning   Unhealthy           pod/ad-b-5575895b76-m82ck                   Readiness probe failed: HTTP probe failed with statuscode: 503
+31m         Warning   Unhealthy           pod/ad-a-8ccbb7985-8hm6m                    Readiness probe failed: Get "http://10.244.2.76:8000/readyz": dial tcp 10.244.2.76:8000: connect: connection refused
+31m         Warning   FailedScheduling    pod/ad-a-8ccbb7985-bmmqk                    0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match pod anti-affinity rules. preemption: 0/3 nodes are available: 1 Preemption is not helpful for scheduling, 2 No preemption victims found for incoming pod.
+31m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-bmmqk
+31m         Normal    Killing             pod/ad-a-8ccbb7985-8hm6m                    Stopping container ad
+31m         Normal    Scheduled           pod/ad-a-8ccbb7985-bmmqk                    Successfully assigned default/ad-a-8ccbb7985-bmmqk to ad-worker2
+30m         Normal    Started             pod/ad-a-8ccbb7985-bmmqk                    Container started
+30m         Normal    Created             pod/ad-a-8ccbb7985-bmmqk                    Container created
+30m         Normal    Pulled              pod/ad-a-8ccbb7985-bmmqk                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+30m         Warning   Unhealthy           pod/ad-a-8ccbb7985-bmmqk                    Startup probe failed: Get "http://10.244.2.77:8000/healthz": dial tcp 10.244.2.77:8000: connect: connection refused
+30m         Normal    Killing             pod/ad-b-5575895b76-m82ck                   Stopping container ad
+30m         Normal    Killing             pod/ad-a-8ccbb7985-bmmqk                    Stopping container ad
+30m         Warning   Unhealthy           pod/ad-a-8ccbb7985-bmmqk                    Readiness probe failed: Get "http://10.244.2.77:8000/readyz": dial tcp 10.244.2.77:8000: connect: connection refused
+30m         Normal    Killing             pod/failover-controller-744d7976b6-nnhld    Stopping container controller
+29m         Normal    Scheduled           pod/ad-a-8ccbb7985-znjrj                    Successfully assigned default/ad-a-8ccbb7985-znjrj to ad-worker2
+29m         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-ttws5
+29m         Normal    Scheduled           pod/failover-controller-744d7976b6-4v2lq    Successfully assigned default/failover-controller-744d7976b6-4v2lq to ad-control-plane
+29m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-znjrj
+29m         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+29m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+29m         Normal    Scheduled           pod/ad-b-5575895b76-ttws5                   Successfully assigned default/ad-b-5575895b76-ttws5 to ad-worker
+29m         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-4v2lq
+29m         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+29m         Normal    Started             pod/ad-b-5575895b76-ttws5                   Container started
+29m         Normal    Created             pod/ad-b-5575895b76-ttws5                   Container created
+29m         Normal    Started             pod/ad-a-8ccbb7985-znjrj                    Container started
+29m         Normal    Created             pod/ad-a-8ccbb7985-znjrj                    Container created
+29m         Normal    Pulled              pod/ad-a-8ccbb7985-znjrj                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+29m         Normal    Pulled              pod/ad-b-5575895b76-ttws5                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+29m         Normal    Started             pod/failover-controller-744d7976b6-4v2lq    Container started
+29m         Normal    Pulled              pod/failover-controller-744d7976b6-4v2lq    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+29m         Normal    Created             pod/failover-controller-744d7976b6-4v2lq    Container created
+29m         Warning   Unhealthy           pod/ad-b-5575895b76-ttws5                   Startup probe failed: Get "http://10.244.1.53:8000/healthz": dial tcp 10.244.1.53:8000: connect: connection refused
+29m         Warning   Unhealthy           pod/ad-a-8ccbb7985-znjrj                    Startup probe failed: Get "http://10.244.2.78:8000/healthz": dial tcp 10.244.2.78:8000: connect: connection refused
+29m         Warning   Unhealthy           pod/ad-b-5575895b76-ttws5                   Readiness probe failed: HTTP probe failed with statuscode: 503
+27m         Normal    Killing             pod/failover-controller-744d7976b6-4v2lq    Stopping container controller
+27m         Normal    Killing             pod/ad-a-8ccbb7985-znjrj                    Stopping container ad
+27m         Normal    Killing             pod/ad-b-5575895b76-ttws5                   Stopping container ad
+27m         Warning   Unhealthy           pod/ad-a-8ccbb7985-znjrj                    Readiness probe failed: Get "http://10.244.2.78:8000/readyz": dial tcp 10.244.2.78:8000: connect: connection refused
+26m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-g72px
+26m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+26m         Normal    Scheduled           pod/ad-a-8ccbb7985-g72px                    Successfully assigned default/ad-a-8ccbb7985-g72px to ad-worker2
+26m         Normal    Started             pod/ad-a-8ccbb7985-g72px                    Container started
+26m         Normal    Created             pod/ad-a-8ccbb7985-g72px                    Container created
+26m         Normal    Pulled              pod/ad-a-8ccbb7985-g72px                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+26m         Warning   Unhealthy           pod/ad-a-8ccbb7985-g72px                    Startup probe failed: Get "http://10.244.2.79:8000/healthz": dial tcp 10.244.2.79:8000: connect: connection refused
+25m         Normal    Killing             pod/ad-a-8ccbb7985-g72px                    Stopping container ad
+25m         Warning   Unhealthy           pod/ad-a-8ccbb7985-g72px                    Readiness probe failed: Get "http://10.244.2.79:8000/readyz": dial tcp 10.244.2.79:8000: connect: connection refused
+25m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+25m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-mz6hf
+25m         Normal    Scheduled           pod/ad-a-8ccbb7985-mz6hf                    Successfully assigned default/ad-a-8ccbb7985-mz6hf to ad-worker2
+24m         Normal    Started             pod/ad-a-8ccbb7985-mz6hf                    Container started
+24m         Normal    Created             pod/ad-a-8ccbb7985-mz6hf                    Container created
+24m         Normal    Pulled              pod/ad-a-8ccbb7985-mz6hf                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+24m         Warning   Unhealthy           pod/ad-a-8ccbb7985-mz6hf                    Startup probe failed: Get "http://10.244.2.80:8000/healthz": dial tcp 10.244.2.80:8000: connect: connection refused
+24m         Normal    Killing             pod/ad-a-8ccbb7985-mz6hf                    Stopping container ad
+24m         Warning   Unhealthy           pod/ad-a-8ccbb7985-mz6hf                    Readiness probe failed: Get "http://10.244.2.80:8000/readyz": dial tcp 10.244.2.80:8000: connect: connection refused
+24m         Normal    Scheduled           pod/ad-a-8ccbb7985-jcllp                    Successfully assigned default/ad-a-8ccbb7985-jcllp to ad-worker2
+24m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-jcllp
+24m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+23m         Normal    Started             pod/ad-a-8ccbb7985-jcllp                    Container started
+23m         Normal    Created             pod/ad-a-8ccbb7985-jcllp                    Container created
+23m         Normal    Pulled              pod/ad-a-8ccbb7985-jcllp                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+23m         Warning   Unhealthy           pod/ad-a-8ccbb7985-jcllp                    Startup probe failed: Get "http://10.244.2.81:8000/healthz": dial tcp 10.244.2.81:8000: connect: connection refused
+22m         Warning   Unhealthy           pod/ad-a-8ccbb7985-jcllp                    Readiness probe failed: Get "http://10.244.2.81:8000/readyz": dial tcp 10.244.2.81:8000: connect: connection refused
+22m         Normal    Killing             pod/ad-a-8ccbb7985-jcllp                    Stopping container ad
+22m         Normal    Scheduled           pod/ad-a-8ccbb7985-vzfzz                    Successfully assigned default/ad-a-8ccbb7985-vzfzz to ad-worker2
+22m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-vzfzz
+22m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+22m         Normal    Pulled              pod/ad-a-8ccbb7985-vzfzz                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+22m         Normal    Created             pod/ad-a-8ccbb7985-vzfzz                    Container created
+22m         Normal    Started             pod/ad-a-8ccbb7985-vzfzz                    Container started
+22m         Warning   Unhealthy           pod/ad-a-8ccbb7985-vzfzz                    Startup probe failed: Get "http://10.244.2.82:8000/healthz": dial tcp 10.244.2.82:8000: connect: connection refused
+21m         Normal    Killing             pod/ad-a-8ccbb7985-vzfzz                    Stopping container ad
+21m         Warning   Unhealthy           pod/ad-a-8ccbb7985-vzfzz                    Readiness probe failed: Get "http://10.244.2.82:8000/readyz": dial tcp 10.244.2.82:8000: connect: connection refused
+21m         Normal    Scheduled           pod/ad-a-8ccbb7985-928xj                    Successfully assigned default/ad-a-8ccbb7985-928xj to ad-worker2
+21m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-928xj
+21m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+21m         Normal    Started             pod/ad-a-8ccbb7985-928xj                    Container started
+21m         Normal    Created             pod/ad-a-8ccbb7985-928xj                    Container created
+21m         Normal    Pulled              pod/ad-a-8ccbb7985-928xj                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+21m         Warning   Unhealthy           pod/ad-a-8ccbb7985-928xj                    Startup probe failed: Get "http://10.244.2.83:8000/healthz": dial tcp 10.244.2.83:8000: connect: connection refused
+20m         Warning   Unhealthy           pod/ad-a-8ccbb7985-928xj                    Readiness probe failed: Get "http://10.244.2.83:8000/readyz": dial tcp 10.244.2.83:8000: connect: connection refused
+20m         Normal    Killing             pod/ad-a-8ccbb7985-928xj                    Stopping container ad
+20m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+20m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-dwbvw
+20m         Normal    Scheduled           pod/ad-a-8ccbb7985-dwbvw                    Successfully assigned default/ad-a-8ccbb7985-dwbvw to ad-worker2
+20m         Normal    Started             pod/ad-a-8ccbb7985-dwbvw                    Container started
+20m         Normal    Pulled              pod/ad-a-8ccbb7985-dwbvw                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+20m         Normal    Created             pod/ad-a-8ccbb7985-dwbvw                    Container created
+19m         Warning   Unhealthy           pod/ad-a-8ccbb7985-dwbvw                    Startup probe failed: Get "http://10.244.2.84:8000/healthz": dial tcp 10.244.2.84:8000: connect: connection refused
+19m         Normal    Killing             pod/ad-a-8ccbb7985-dwbvw                    Stopping container ad
+19m         Warning   Unhealthy           pod/ad-a-8ccbb7985-dwbvw                    Readiness probe failed: Get "http://10.244.2.84:8000/readyz": dial tcp 10.244.2.84:8000: connect: connection refused
+19m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-d6h8p
+19m         Normal    Scheduled           pod/ad-a-8ccbb7985-d6h8p                    Successfully assigned default/ad-a-8ccbb7985-d6h8p to ad-worker2
+19m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+18m         Normal    Pulled              pod/ad-a-8ccbb7985-d6h8p                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+18m         Normal    Created             pod/ad-a-8ccbb7985-d6h8p                    Container created
+18m         Normal    Started             pod/ad-a-8ccbb7985-d6h8p                    Container started
+18m         Warning   Unhealthy           pod/ad-a-8ccbb7985-d6h8p                    Startup probe failed: Get "http://10.244.2.85:8000/healthz": dial tcp 10.244.2.85:8000: connect: connection refused
+17m         Normal    Killing             pod/ad-a-8ccbb7985-d6h8p                    Stopping container ad
+17m         Warning   Unhealthy           pod/ad-a-8ccbb7985-d6h8p                    Readiness probe failed: Get "http://10.244.2.85:8000/readyz": dial tcp 10.244.2.85:8000: connect: connection refused
+17m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+17m         Normal    Scheduled           pod/ad-a-8ccbb7985-9kqm9                    Successfully assigned default/ad-a-8ccbb7985-9kqm9 to ad-worker2
+17m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-9kqm9
+17m         Normal    Started             pod/ad-a-8ccbb7985-9kqm9                    Container started
+17m         Normal    Created             pod/ad-a-8ccbb7985-9kqm9                    Container created
+17m         Normal    Pulled              pod/ad-a-8ccbb7985-9kqm9                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+17m         Warning   Unhealthy           pod/ad-a-8ccbb7985-9kqm9                    Startup probe failed: Get "http://10.244.2.86:8000/healthz": dial tcp 10.244.2.86:8000: connect: connection refused
+16m         Normal    Killing             pod/ad-a-8ccbb7985-9kqm9                    Stopping container ad
+16m         Warning   Unhealthy           pod/ad-a-8ccbb7985-9kqm9                    Readiness probe failed: Get "http://10.244.2.86:8000/readyz": dial tcp 10.244.2.86:8000: connect: connection refused
+16m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-qmc54
+16m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+16m         Normal    Scheduled           pod/ad-a-8ccbb7985-qmc54                    Successfully assigned default/ad-a-8ccbb7985-qmc54 to ad-worker2
+16m         Normal    Created             pod/ad-a-8ccbb7985-qmc54                    Container created
+16m         Normal    Pulled              pod/ad-a-8ccbb7985-qmc54                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+16m         Normal    Started             pod/ad-a-8ccbb7985-qmc54                    Container started
+16m         Warning   Unhealthy           pod/ad-a-8ccbb7985-qmc54                    Startup probe failed: Get "http://10.244.2.87:8000/healthz": dial tcp 10.244.2.87:8000: connect: connection refused
+15m         Normal    Killing             pod/ad-a-8ccbb7985-qmc54                    Stopping container ad
+15m         Warning   Unhealthy           pod/ad-a-8ccbb7985-qmc54                    Readiness probe failed: Get "http://10.244.2.87:8000/readyz": dial tcp 10.244.2.87:8000: connect: connection refused
+15m         Normal    Scheduled           pod/ad-a-8ccbb7985-jqn8r                    Successfully assigned default/ad-a-8ccbb7985-jqn8r to ad-worker2
+15m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+15m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-jqn8r
+15m         Normal    Created             pod/ad-a-8ccbb7985-jqn8r                    Container created
+15m         Normal    Pulled              pod/ad-a-8ccbb7985-jqn8r                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+15m         Normal    Started             pod/ad-a-8ccbb7985-jqn8r                    Container started
+15m         Warning   Unhealthy           pod/ad-a-8ccbb7985-jqn8r                    Startup probe failed: Get "http://10.244.2.88:8000/healthz": dial tcp 10.244.2.88:8000: connect: connection refused
+14m         Normal    Killing             pod/ad-a-8ccbb7985-jqn8r                    Stopping container ad
+14m         Warning   Unhealthy           pod/ad-a-8ccbb7985-jqn8r                    Readiness probe failed: Get "http://10.244.2.88:8000/readyz": dial tcp 10.244.2.88:8000: connect: connection refused
+14m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+14m         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-f2ww9
+14m         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+14m         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-2zxkj
+14m         Normal    Scheduled           pod/failover-controller-744d7976b6-f2ww9    Successfully assigned default/failover-controller-744d7976b6-f2ww9 to ad-control-plane
+14m         Normal    Scheduled           pod/ad-a-8ccbb7985-jr6wk                    Successfully assigned default/ad-a-8ccbb7985-jr6wk to ad-worker2
+14m         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+14m         Normal    Scheduled           pod/ad-b-5575895b76-2zxkj                   Successfully assigned default/ad-b-5575895b76-2zxkj to ad-worker
+14m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-jr6wk
+14m         Normal    Pulled              pod/ad-b-5575895b76-2zxkj                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+14m         Normal    Created             pod/ad-b-5575895b76-2zxkj                   Container created
+14m         Normal    Started             pod/ad-b-5575895b76-2zxkj                   Container started
+14m         Normal    Started             pod/failover-controller-744d7976b6-f2ww9    Container started
+14m         Normal    Created             pod/failover-controller-744d7976b6-f2ww9    Container created
+14m         Normal    Pulled              pod/failover-controller-744d7976b6-f2ww9    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+14m         Warning   Unhealthy           pod/ad-b-5575895b76-2zxkj                   Startup probe failed: Get "http://10.244.1.54:8000/healthz": dial tcp 10.244.1.54:8000: connect: connection refused
+13m         Warning   Unhealthy           pod/ad-b-5575895b76-2zxkj                   Readiness probe failed: HTTP probe failed with statuscode: 503
+13m         Normal    Pulled              pod/ad-a-8ccbb7985-jr6wk                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+13m         Normal    Started             pod/ad-a-8ccbb7985-jr6wk                    Container started
+13m         Normal    Created             pod/ad-a-8ccbb7985-jr6wk                    Container created
+13m         Warning   Unhealthy           pod/ad-a-8ccbb7985-jr6wk                    Startup probe failed: Get "http://10.244.2.89:8000/healthz": dial tcp 10.244.2.89:8000: connect: connection refused
+12m         Normal    Killing             pod/failover-controller-744d7976b6-f2ww9    Stopping container controller
+12m         Normal    Killing             pod/ad-b-5575895b76-2zxkj                   Stopping container ad
+12m         Warning   Unhealthy           pod/ad-a-8ccbb7985-jr6wk                    Readiness probe failed: Get "http://10.244.2.89:8000/readyz": dial tcp 10.244.2.89:8000: connect: connection refused
+12m         Normal    Killing             pod/ad-a-8ccbb7985-jr6wk                    Stopping container ad
+12m         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+12m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-426n2
+12m         Normal    Scheduled           pod/ad-b-5575895b76-62lcg                   Successfully assigned default/ad-b-5575895b76-62lcg to ad-worker
+12m         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-tgs8g
+12m         Normal    Scheduled           pod/ad-a-8ccbb7985-426n2                    Successfully assigned default/ad-a-8ccbb7985-426n2 to ad-worker2
+12m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+12m         Normal    Scheduled           pod/failover-controller-744d7976b6-tgs8g    Successfully assigned default/failover-controller-744d7976b6-tgs8g to ad-control-plane
+12m         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+12m         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-62lcg
+12m         Normal    Pulled              pod/ad-b-5575895b76-62lcg                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+12m         Normal    Created             pod/ad-b-5575895b76-62lcg                   Container created
+12m         Normal    Started             pod/ad-b-5575895b76-62lcg                   Container started
+12m         Normal    Created             pod/failover-controller-744d7976b6-tgs8g    Container created
+12m         Normal    Pulled              pod/failover-controller-744d7976b6-tgs8g    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+12m         Normal    Started             pod/failover-controller-744d7976b6-tgs8g    Container started
+12m         Warning   Unhealthy           pod/ad-b-5575895b76-62lcg                   Startup probe failed: Get "http://10.244.1.55:8000/healthz": dial tcp 10.244.1.55:8000: connect: connection refused
+11m         Warning   Unhealthy           pod/ad-b-5575895b76-62lcg                   Readiness probe failed: HTTP probe failed with statuscode: 503
+11m         Normal    Started             pod/ad-a-8ccbb7985-426n2                    Container started
+11m         Normal    Pulled              pod/ad-a-8ccbb7985-426n2                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+11m         Normal    Created             pod/ad-a-8ccbb7985-426n2                    Container created
+11m         Warning   Unhealthy           pod/ad-a-8ccbb7985-426n2                    Startup probe failed: Get "http://10.244.2.90:8000/healthz": dial tcp 10.244.2.90:8000: connect: connection refused
+11m         Normal    Killing             pod/ad-b-5575895b76-62lcg                   Stopping container ad
+11m         Normal    Killing             pod/ad-a-8ccbb7985-426n2                    Stopping container ad
+11m         Normal    Killing             pod/failover-controller-744d7976b6-tgs8g    Stopping container controller
+11m         Warning   Unhealthy           pod/ad-a-8ccbb7985-426n2                    Readiness probe failed: Get "http://10.244.2.90:8000/readyz": dial tcp 10.244.2.90:8000: connect: connection refused
+10m         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+10m         Normal    Pulled              pod/failover-controller-744d7976b6-tkmrk    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+10m         Normal    Scheduled           pod/failover-controller-744d7976b6-tkmrk    Successfully assigned default/failover-controller-744d7976b6-tkmrk to ad-control-plane
+10m         Normal    Pulled              pod/ad-b-5575895b76-dr26d                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+10m         Normal    Scheduled           pod/ad-a-8ccbb7985-88nmf                    Successfully assigned default/ad-a-8ccbb7985-88nmf to ad-worker2
+10m         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-dr26d
+10m         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-88nmf
+10m         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+10m         Normal    Created             pod/ad-b-5575895b76-dr26d                   Container created
+10m         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+10m         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-tkmrk
+10m         Normal    Scheduled           pod/ad-b-5575895b76-dr26d                   Successfully assigned default/ad-b-5575895b76-dr26d to ad-worker
+10m         Normal    Started             pod/ad-b-5575895b76-dr26d                   Container started
+10m         Normal    Started             pod/failover-controller-744d7976b6-tkmrk    Container started
+10m         Normal    Created             pod/failover-controller-744d7976b6-tkmrk    Container created
+10m         Warning   Unhealthy           pod/ad-b-5575895b76-dr26d                   Startup probe failed: Get "http://10.244.1.56:8000/healthz": dial tcp 10.244.1.56:8000: connect: connection refused
+10m         Warning   Unhealthy           pod/ad-b-5575895b76-dr26d                   Readiness probe failed: HTTP probe failed with statuscode: 503
+10m         Warning   Unhealthy           pod/ad-a-8ccbb7985-88nmf                    Readiness probe failed: Get "http://10.244.2.91:8000/readyz": read tcp 10.244.2.1:45344->10.244.2.91:8000: read: connection reset by peer
+10m         Normal    Pulled              pod/ad-a-8ccbb7985-88nmf                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+10m         Normal    Created             pod/ad-a-8ccbb7985-88nmf                    Container created
+10m         Normal    Started             pod/ad-a-8ccbb7985-88nmf                    Container started
+10m         Warning   Unhealthy           pod/ad-a-8ccbb7985-88nmf                    Startup probe failed: Get "http://10.244.2.91:8000/healthz": dial tcp 10.244.2.91:8000: connect: connection refused
+9m18s       Normal    Killing             pod/ad-a-8ccbb7985-88nmf                    Stopping container ad
+9m18s       Normal    Killing             pod/failover-controller-744d7976b6-tkmrk    Stopping container controller
+9m18s       Normal    Killing             pod/ad-b-5575895b76-dr26d                   Stopping container ad
+9m17s       Warning   Unhealthy           pod/ad-a-8ccbb7985-88nmf                    Readiness probe failed: Get "http://10.244.2.91:8000/readyz": dial tcp 10.244.2.91:8000: connect: connection refused
+8m46s       Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+8m46s       Normal    Scheduled           pod/ad-b-5575895b76-bn69r                   Successfully assigned default/ad-b-5575895b76-bn69r to ad-worker
+8m46s       Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-bn69r
+8m46s       Normal    Scheduled           pod/ad-a-8ccbb7985-zzrzs                    Successfully assigned default/ad-a-8ccbb7985-zzrzs to ad-worker2
+8m46s       Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+8m46s       Normal    Scheduled           pod/failover-controller-744d7976b6-z5r8w    Successfully assigned default/failover-controller-744d7976b6-z5r8w to ad-control-plane
+8m46s       Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-zzrzs
+8m46s       Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+8m46s       Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-z5r8w
+8m45s       Normal    Created             pod/ad-b-5575895b76-bn69r                   Container created
+8m45s       Normal    Started             pod/ad-b-5575895b76-bn69r                   Container started
+8m45s       Normal    Pulled              pod/ad-b-5575895b76-bn69r                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+8m40s       Warning   Unhealthy           pod/failover-controller-744d7976b6-z5r8w    Liveness probe failed: Get "http://10.244.0.28:8080/healthz": dial tcp 10.244.0.28:8080: connect: connection refused
+8m39s       Warning   Unhealthy           pod/ad-b-5575895b76-bn69r                   Startup probe failed: Get "http://10.244.1.57:8000/healthz": dial tcp 10.244.1.57:8000: connect: connection refused
+8m30s       Normal    Killing             pod/failover-controller-744d7976b6-z5r8w    Container controller failed liveness probe, will be restarted
+8m30s       Warning   Unhealthy           pod/failover-controller-744d7976b6-z5r8w    Liveness probe failed: HTTP probe failed with statuscode: 503
+8m20s       Warning   Unhealthy           pod/ad-b-5575895b76-bn69r                   Readiness probe failed: HTTP probe failed with statuscode: 503
+8m11s       Normal    Started             pod/ad-a-8ccbb7985-zzrzs                    Container started
+8m11s       Normal    Created             pod/ad-a-8ccbb7985-zzrzs                    Container created
+8m11s       Normal    Pulled              pod/ad-a-8ccbb7985-zzrzs                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+8m11s       Warning   Unhealthy           pod/ad-a-8ccbb7985-zzrzs                    Readiness probe failed: Get "http://10.244.2.92:8000/readyz": read tcp 10.244.2.1:57954->10.244.2.92:8000: read: connection reset by peer
+8m8s        Warning   Unhealthy           pod/ad-a-8ccbb7985-zzrzs                    Startup probe failed: Get "http://10.244.2.92:8000/healthz": dial tcp 10.244.2.92:8000: connect: connection refused
+8m          Normal    Pulled              pod/failover-controller-744d7976b6-z5r8w    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+8m          Normal    Created             pod/failover-controller-744d7976b6-z5r8w    Container created
+8m          Normal    Started             pod/failover-controller-744d7976b6-z5r8w    Container started
+7m21s       Normal    Killing             pod/ad-a-8ccbb7985-zzrzs                    Stopping container ad
+7m21s       Normal    Killing             pod/ad-b-5575895b76-bn69r                   Stopping container ad
+7m21s       Normal    Killing             pod/failover-controller-744d7976b6-z5r8w    Stopping container controller
+7m20s       Warning   Unhealthy           pod/ad-a-8ccbb7985-zzrzs                    Readiness probe failed: Get "http://10.244.2.92:8000/readyz": dial tcp 10.244.2.92:8000: connect: connection refused
+6m48s       Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+6m48s       Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+6m48s       Normal    Scheduled           pod/failover-controller-744d7976b6-xjx8n    Successfully assigned default/failover-controller-744d7976b6-xjx8n to ad-control-plane
+6m48s       Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-d4zkt
+6m48s       Normal    Scheduled           pod/ad-a-8ccbb7985-d4zkt                    Successfully assigned default/ad-a-8ccbb7985-d4zkt to ad-worker2
+6m48s       Normal    Scheduled           pod/ad-b-5575895b76-lzztl                   Successfully assigned default/ad-b-5575895b76-lzztl to ad-worker
+6m48s       Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-lzztl
+6m48s       Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+6m48s       Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-xjx8n
+6m47s       Normal    Pulled              pod/failover-controller-744d7976b6-xjx8n    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+6m47s       Normal    Pulled              pod/ad-b-5575895b76-lzztl                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+6m47s       Normal    Created             pod/ad-b-5575895b76-lzztl                   Container created
+6m47s       Normal    Started             pod/ad-b-5575895b76-lzztl                   Container started
+6m47s       Normal    Created             pod/failover-controller-744d7976b6-xjx8n    Container created
+6m46s       Normal    Started             pod/failover-controller-744d7976b6-xjx8n    Container started
+6m43s       Warning   Unhealthy           pod/ad-b-5575895b76-lzztl                   Startup probe failed: Get "http://10.244.1.58:8000/healthz": dial tcp 10.244.1.58:8000: connect: connection refused
+6m33s       Warning   Unhealthy           pod/failover-controller-744d7976b6-xjx8n    Liveness probe failed: HTTP probe failed with statuscode: 503
+6m23s       Warning   Unhealthy           pod/ad-b-5575895b76-lzztl                   Readiness probe failed: HTTP probe failed with statuscode: 503
+6m15s       Warning   Unhealthy           pod/ad-a-8ccbb7985-d4zkt                    Readiness probe failed: Get "http://10.244.2.93:8000/readyz": read tcp 10.244.2.1:33986->10.244.2.93:8000: read: connection reset by peer
+6m14s       Normal    Pulled              pod/ad-a-8ccbb7985-d4zkt                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+6m14s       Normal    Created             pod/ad-a-8ccbb7985-d4zkt                    Container created
+6m14s       Normal    Started             pod/ad-a-8ccbb7985-d4zkt                    Container started
+6m12s       Warning   Unhealthy           pod/ad-a-8ccbb7985-d4zkt                    Startup probe failed: Get "http://10.244.2.93:8000/healthz": dial tcp 10.244.2.93:8000: connect: connection refused
+5m23s       Normal    Killing             pod/ad-b-5575895b76-lzztl                   Stopping container ad
+5m23s       Normal    Killing             pod/ad-a-8ccbb7985-d4zkt                    Stopping container ad
+5m22s       Normal    Killing             pod/failover-controller-744d7976b6-xjx8n    Stopping container controller
+5m20s       Warning   Unhealthy           pod/ad-a-8ccbb7985-d4zkt                    Readiness probe failed: Get "http://10.244.2.93:8000/readyz": dial tcp 10.244.2.93:8000: connect: connection refused
+4m50s       Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-d4mgd
+4m50s       Normal    Scheduled           pod/ad-a-8ccbb7985-7bqhx                    Successfully assigned default/ad-a-8ccbb7985-7bqhx to ad-worker2
+4m50s       Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+4m50s       Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+4m50s       Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-6l25l
+4m50s       Normal    Scheduled           pod/failover-controller-744d7976b6-6l25l    Successfully assigned default/failover-controller-744d7976b6-6l25l to ad-control-plane
+4m50s       Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-7bqhx
+4m50s       Normal    Scheduled           pod/ad-b-5575895b76-d4mgd                   Successfully assigned default/ad-b-5575895b76-d4mgd to ad-worker
+4m50s       Normal    Pulled              pod/ad-b-5575895b76-d4mgd                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+4m50s       Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+4m49s       Normal    Started             pod/ad-b-5575895b76-d4mgd                   Container started
+4m49s       Normal    Created             pod/failover-controller-744d7976b6-6l25l    Container created
+4m49s       Normal    Pulled              pod/failover-controller-744d7976b6-6l25l    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+4m49s       Normal    Started             pod/failover-controller-744d7976b6-6l25l    Container started
+4m49s       Normal    Created             pod/ad-b-5575895b76-d4mgd                   Container created
+4m48s       Warning   Unhealthy           pod/ad-b-5575895b76-d4mgd                   Startup probe failed: Get "http://10.244.1.59:8000/healthz": dial tcp 10.244.1.59:8000: connect: connection refused
+4m25s       Warning   Unhealthy           pod/ad-a-8ccbb7985-7bqhx                    Liveness probe failed: Get "http://10.244.2.94:8000/healthz": dial tcp 10.244.2.94:8000: connect: connection refused
+4m25s       Warning   Unhealthy           pod/ad-b-5575895b76-d4mgd                   Readiness probe failed: HTTP probe failed with statuscode: 503
+4m24s       Normal    Started             pod/ad-a-8ccbb7985-7bqhx                    Container started
+4m24s       Normal    Created             pod/ad-a-8ccbb7985-7bqhx                    Container created
+4m24s       Normal    Pulled              pod/ad-a-8ccbb7985-7bqhx                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+4m23s       Warning   Unhealthy           pod/ad-a-8ccbb7985-7bqhx                    Startup probe failed: Get "http://10.244.2.94:8000/healthz": dial tcp 10.244.2.94:8000: connect: connection refused
+3m34s       Warning   Unhealthy           pod/ad-a-8ccbb7985-7bqhx                    Readiness probe failed: Get "http://10.244.2.94:8000/readyz": dial tcp 10.244.2.94:8000: connect: connection refused
+3m34s       Normal    Killing             pod/ad-b-5575895b76-d4mgd                   Stopping container ad
+3m34s       Normal    Killing             pod/ad-a-8ccbb7985-7bqhx                    Stopping container ad
+3m34s       Normal    Killing             pod/failover-controller-744d7976b6-6l25l    Stopping container controller
+3m3s        Normal    Scheduled           pod/failover-controller-744d7976b6-sl24z    Successfully assigned default/failover-controller-744d7976b6-sl24z to ad-control-plane
+3m3s        Normal    Scheduled           pod/ad-a-8ccbb7985-2q7h2                    Successfully assigned default/ad-a-8ccbb7985-2q7h2 to ad-worker2
+3m3s        Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-6krpk
+3m3s        Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+3m3s        Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-2q7h2
+3m3s        Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+3m3s        Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-sl24z
+3m3s        Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+3m3s        Normal    Scheduled           pod/ad-b-5575895b76-6krpk                   Successfully assigned default/ad-b-5575895b76-6krpk to ad-worker
+3m2s        Normal    Created             pod/ad-b-5575895b76-6krpk                   Container created
+3m2s        Normal    Pulled              pod/ad-b-5575895b76-6krpk                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+3m2s        Normal    Started             pod/ad-b-5575895b76-6krpk                   Container started
+3m2s        Normal    Started             pod/failover-controller-744d7976b6-sl24z    Container started
+3m2s        Normal    Pulled              pod/failover-controller-744d7976b6-sl24z    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+3m2s        Normal    Created             pod/failover-controller-744d7976b6-sl24z    Container created
+3m          Warning   Unhealthy           pod/ad-b-5575895b76-6krpk                   Startup probe failed: Get "http://10.244.1.60:8000/healthz": dial tcp 10.244.1.60:8000: connect: connection refused
+2m38s       Warning   Unhealthy           pod/ad-b-5575895b76-6krpk                   Readiness probe failed: HTTP probe failed with statuscode: 503
+2m37s       Normal    Pulled              pod/ad-a-8ccbb7985-2q7h2                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+2m37s       Normal    Created             pod/ad-a-8ccbb7985-2q7h2                    Container created
+2m37s       Normal    Started             pod/ad-a-8ccbb7985-2q7h2                    Container started
+2m36s       Warning   Unhealthy           pod/ad-a-8ccbb7985-2q7h2                    Startup probe failed: Get "http://10.244.2.95:8000/healthz": dial tcp 10.244.2.95:8000: connect: connection refused
+106s        Normal    Killing             pod/ad-a-8ccbb7985-2q7h2                    Stopping container ad
+106s        Normal    Killing             pod/failover-controller-744d7976b6-sl24z    Stopping container controller
+106s        Normal    Killing             pod/ad-b-5575895b76-6krpk                   Stopping container ad
+106s        Warning   Unhealthy           pod/ad-a-8ccbb7985-2q7h2                    Readiness probe failed: Get "http://10.244.2.95:8000/readyz": dial tcp 10.244.2.95:8000: connect: connection refused
+75s         Normal    ScalingReplicaSet   deployment/failover-controller              Scaled up replica set failover-controller-744d7976b6 from 0 to 1
+75s         Normal    SuccessfulCreate    replicaset/failover-controller-744d7976b6   Created pod: failover-controller-744d7976b6-sbnt4
+75s         Normal    SuccessfulCreate    replicaset/ad-b-5575895b76                  Created pod: ad-b-5575895b76-v29bw
+75s         Normal    ScalingReplicaSet   deployment/ad-a                             Scaled up replica set ad-a-8ccbb7985 from 0 to 1
+75s         Normal    Scheduled           pod/ad-b-5575895b76-v29bw                   Successfully assigned default/ad-b-5575895b76-v29bw to ad-worker
+75s         Normal    SuccessfulCreate    replicaset/ad-a-8ccbb7985                   Created pod: ad-a-8ccbb7985-n8m2t
+75s         Normal    Scheduled           pod/failover-controller-744d7976b6-sbnt4    Successfully assigned default/failover-controller-744d7976b6-sbnt4 to ad-control-plane
+75s         Normal    ScalingReplicaSet   deployment/ad-b                             Scaled up replica set ad-b-5575895b76 from 0 to 1
+75s         Normal    Scheduled           pod/ad-a-8ccbb7985-n8m2t                    Successfully assigned default/ad-a-8ccbb7985-n8m2t to ad-worker2
+75s         Normal    Pulled              pod/ad-b-5575895b76-v29bw                   Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+74s         Normal    Created             pod/failover-controller-744d7976b6-sbnt4    Container created
+74s         Normal    Started             pod/failover-controller-744d7976b6-sbnt4    Container started
+74s         Normal    Pulled              pod/failover-controller-744d7976b6-sbnt4    Container image "localhost:5001/failover-controller@sha256:0181259bad016a6fa23e184dcd3f88a57caf76fc13cb1505f990812699943b3e" already present on machine and can be accessed by the pod
+74s         Normal    Started             pod/ad-b-5575895b76-v29bw                   Container started
+74s         Normal    Created             pod/ad-b-5575895b76-v29bw                   Container created
+72s         Warning   Unhealthy           pod/ad-b-5575895b76-v29bw                   Startup probe failed: Get "http://10.244.1.61:8000/healthz": dial tcp 10.244.1.61:8000: connect: connection refused
+50s         Warning   Unhealthy           pod/ad-a-8ccbb7985-n8m2t                    Readiness probe failed: Get "http://10.244.2.96:8000/readyz": dial tcp 10.244.2.96:8000: connect: connection refused
+50s         Warning   Unhealthy           pod/ad-a-8ccbb7985-n8m2t                    Liveness probe failed: Get "http://10.244.2.96:8000/healthz": dial tcp 10.244.2.96:8000: connect: connection refused
+50s         Warning   Unhealthy           pod/ad-b-5575895b76-v29bw                   Readiness probe failed: HTTP probe failed with statuscode: 503
+50s         Normal    Started             pod/ad-a-8ccbb7985-n8m2t                    Container started
+50s         Normal    Created             pod/ad-a-8ccbb7985-n8m2t                    Container created
+50s         Normal    Pulled              pod/ad-a-8ccbb7985-n8m2t                    Container image "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000" already present on machine and can be accessed by the pod
+44s         Warning   Unhealthy           pod/ad-a-8ccbb7985-n8m2t                    Startup probe failed: Get "http://10.244.2.96:8000/healthz": dial tcp 10.244.2.96:8000: connect: connection refused

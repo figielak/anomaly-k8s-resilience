@@ -1,0 +1,278 @@
+{
+  "fault": "F3",
+  "strategy": "hot",
+  "rep": 3,
+  "injection": {
+    "t_wall": 1797774075.7246108,
+    "t_mono": 37487.081074454,
+    "method": "POST /debug/leak?mb=1024 in A",
+    "call": "command terminated with exit code 137",
+    "call_ms": 587.635,
+    "offset_s": 10.00018117199943,
+    "pod": "ad-a-8ccbb7985-qzg68",
+    "node": "ad-worker2"
+  },
+  "prober": {
+    "url": "http://localhost:8080/predict",
+    "interval_s": 0.1,
+    "timeout_s": 0.5,
+    "duration_s": 60.0,
+    "body": "experiments/record_benign.json"
+  },
+  "fault_params": {
+    "leak_mb": 1024,
+    "store_down": 30.0,
+    "bad_rate": 10.0,
+    "bad_for": 30.0
+  },
+  "restored": {},
+  "settle_s": 5.0,
+  "reset": true,
+  "snapshot_latest_before": "ae-v17",
+  "deployments": {
+    "ad-a": {
+      "image": "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000",
+      "env": {
+        "TRAIN_ON_START": "0",
+        "LOAD_ON_START": "1",
+        "FTP_USER": "<from secret>",
+        "FTP_PASSWORD": "<from secret>",
+        "SNAPSHOT_FALLBACK": "1",
+        "FETCH_RETRIES": "3",
+        "FETCH_TIMEOUT_S": "5",
+        "ROLE": "a",
+        "MODEL_URI": "ftp://model-store:21/snapshots/LATEST",
+        "DATA_DIR": "/data",
+        "SNAPSHOT_DIR": "/tmp/snapshots",
+        "TRAIN_EPOCHS": "20",
+        "TORCH_NUM_THREADS": "2",
+        "DEBUG_FAULTS": "1",
+        "SELFTEST_INTERVAL_S": "5",
+        "SELFTEST_TIMEOUT_S": "1",
+        "SELFTEST_MAX_AGE_S": "15",
+        "READY_REQUIRES_SELFTEST": "1",
+        "PREDICT_LOCK_TIMEOUT_S": "1",
+        "BAD_INPUT_WINDOW_S": "30",
+        "BAD_INPUT_ALARM_RATIO": "0.2",
+        "BAD_INPUT_MIN_REQUESTS": "20"
+      },
+      "resources": {
+        "limits": {
+          "cpu": "2",
+          "memory": "512Mi"
+        },
+        "requests": {
+          "cpu": "250m",
+          "memory": "256Mi"
+        }
+      },
+      "probes": {
+        "startupProbe": {
+          "failureThreshold": 30,
+          "httpGet": {
+            "path": "/healthz",
+            "port": "http",
+            "scheme": "HTTP"
+          },
+          "periodSeconds": 1,
+          "successThreshold": 1,
+          "timeoutSeconds": 1
+        },
+        "readinessProbe": {
+          "failureThreshold": 1,
+          "httpGet": {
+            "path": "/readyz",
+            "port": "http",
+            "scheme": "HTTP"
+          },
+          "periodSeconds": 1,
+          "successThreshold": 1,
+          "timeoutSeconds": 1
+        },
+        "livenessProbe": {
+          "failureThreshold": 3,
+          "httpGet": {
+            "path": "/healthz",
+            "port": "http",
+            "scheme": "HTTP"
+          },
+          "periodSeconds": 5,
+          "successThreshold": 1,
+          "terminationGracePeriodSeconds": 5,
+          "timeoutSeconds": 1
+        }
+      },
+      "rollout": {
+        "rollingUpdate": {
+          "maxSurge": 0,
+          "maxUnavailable": 1
+        },
+        "type": "RollingUpdate"
+      }
+    },
+    "ad-b": {
+      "image": "localhost:5001/ad-env@sha256:8068df0ede45c87e690acb0be0fffe72baa02a7ee0463784cc7f13c397093000",
+      "env": {
+        "LOAD_ON_START": "1",
+        "ROLE": "b",
+        "TRAIN_ON_START": "0",
+        "MODEL_URI": "ftp://model-store:21/snapshots/LATEST",
+        "FTP_USER": "<from secret>",
+        "FTP_PASSWORD": "<from secret>",
+        "SNAPSHOT_DIR": "/tmp/snapshots",
+        "SNAPSHOT_FALLBACK": "1",
+        "FETCH_RETRIES": "3",
+        "FETCH_TIMEOUT_S": "5",
+        "DATA_DIR": "/data",
+        "TORCH_NUM_THREADS": "2",
+        "DEBUG_FAULTS": "1",
+        "SELFTEST_INTERVAL_S": "5",
+        "SELFTEST_TIMEOUT_S": "1",
+        "SELFTEST_MAX_AGE_S": "15",
+        "READY_REQUIRES_SELFTEST": "1",
+        "PREDICT_LOCK_TIMEOUT_S": "1",
+        "BAD_INPUT_WINDOW_S": "30",
+        "BAD_INPUT_ALARM_RATIO": "0.2",
+        "BAD_INPUT_MIN_REQUESTS": "20"
+      },
+      "resources": {
+        "limits": {
+          "cpu": "2",
+          "memory": "512Mi"
+        },
+        "requests": {
+          "cpu": "250m",
+          "memory": "256Mi"
+        }
+      },
+      "probes": {
+        "startupProbe": {
+          "failureThreshold": 30,
+          "httpGet": {
+            "path": "/healthz",
+            "port": "http",
+            "scheme": "HTTP"
+          },
+          "periodSeconds": 1,
+          "successThreshold": 1,
+          "timeoutSeconds": 1
+        },
+        "readinessProbe": {
+          "failureThreshold": 1,
+          "httpGet": {
+            "path": "/readyz",
+            "port": "http",
+            "scheme": "HTTP"
+          },
+          "periodSeconds": 1,
+          "successThreshold": 1,
+          "timeoutSeconds": 1
+        },
+        "livenessProbe": {
+          "failureThreshold": 3,
+          "httpGet": {
+            "path": "/healthz",
+            "port": "http",
+            "scheme": "HTTP"
+          },
+          "periodSeconds": 5,
+          "successThreshold": 1,
+          "terminationGracePeriodSeconds": 5,
+          "timeoutSeconds": 1
+        }
+      },
+      "rollout": {
+        "rollingUpdate": {
+          "maxSurge": 0,
+          "maxUnavailable": 1
+        },
+        "type": "RollingUpdate"
+      }
+    }
+  },
+  "pods_before": [
+    {
+      "name": "ad-a-8ccbb7985-qzg68",
+      "role": "a",
+      "node": "ad-worker2",
+      "ready": true,
+      "restarts": 0,
+      "last_terminated": []
+    },
+    {
+      "name": "ad-b-d7c9c9c4f-cmbm6",
+      "role": "b",
+      "node": "ad-worker",
+      "ready": true,
+      "restarts": 0,
+      "last_terminated": []
+    }
+  ],
+  "pods_after": [
+    {
+      "name": "ad-a-8ccbb7985-qzg68",
+      "role": "a",
+      "node": "ad-worker2",
+      "ready": true,
+      "restarts": 1,
+      "last_terminated": [
+        "OOMKilled"
+      ]
+    },
+    {
+      "name": "ad-b-d7c9c9c4f-cmbm6",
+      "role": "b",
+      "node": "ad-worker",
+      "ready": true,
+      "restarts": 0,
+      "last_terminated": []
+    }
+  ],
+  "summary": {
+    "requests": 600,
+    "failed": 4,
+    "outages": 1,
+    "downtime_s": 0.5,
+    "recovered": true,
+    "pods_answering": 2,
+    "events": 46
+  },
+  "git": {
+    "commit": "c8e6d42753196f53db3dc459034a72200a37b0c0",
+    "dirty": true
+  },
+  "tools": {
+    "kubectl": {
+      "clientVersion": {
+        "major": "1",
+        "minor": "37",
+        "gitVersion": "v1.37.3",
+        "gitCommit": "f81a9c5f95912fd97b7c8aa4966301aeae84a253",
+        "gitTreeState": "clean",
+        "buildDate": "2026-11-25T10:43:39Z",
+        "goVersion": "go1.26.11",
+        "compiler": "gc",
+        "platform": "linux/amd64"
+      },
+      "kustomizeVersion": "v5.8.1",
+      "serverVersion": {
+        "major": "1",
+        "minor": "37",
+        "emulationMajor": "1",
+        "emulationMinor": "37",
+        "minCompatibilityMajor": "1",
+        "minCompatibilityMinor": "36",
+        "gitVersion": "v1.37.0",
+        "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+        "gitTreeState": "clean",
+        "buildDate": "2026-08-26T10:44:25Z",
+        "goVersion": "go1.26.6",
+        "compiler": "gc",
+        "platform": "linux/amd64"
+      }
+    },
+    "kind": "kind v0.33.0 go1.26.7 linux/amd64",
+    "docker": "29.10.1",
+    "python": "3.14.10"
+  }
+}
