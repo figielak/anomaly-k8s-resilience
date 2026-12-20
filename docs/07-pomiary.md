@@ -29,6 +29,10 @@ Pliki nigdy nie są nadpisywane. Kolejne serie dostają kolejne numery powtórze
 | watcher (`experiments/watcher.py`) | co robi Kubernetes: pod dodany, przydzielony do węzła, uruchomiony, gotowy, usuwany; które pody są w Service | zdarzenia w `.jsonl` |
 | zdarzenia usługi i controllera | etapy wewnątrz kontenerów: uczenie, pobranie migawki, sprawdzenie, wczytanie, wykrycie awarii | zdarzenia w `.jsonl` |
 
+Pole `source` mówi, skąd pochodzi zdarzenie: `runner` (wstrzyknięcie awarii), `watcher` albo `pod`. Wyjątek: dwa
+zdarzenia usługi (`load_requested`, `model_swapped`) mają własne pole `source` ze ścieżką migawki – one też pochodzą
+z poda.
+
 Wszystkie trzy źródła używają tego samego zegara monotonicznego (`t_mono`). Węzły klastra kind to kontenery na tym
 samym jądrze co host, więc czasy z probera, watchera i podów można odejmować bez korekty.
 
@@ -75,3 +79,45 @@ Oczekiwana liczba różnych decyzji to 0.
 Skrypt porównujący działa w podzie A, bo adresy podów są osiągalne tylko wewnątrz klastra, a zbiór danych jest tam
 już zamontowany. Czyta plik kawałkami po 1000 rekordów, żeby nie zająć pamięci potrzebnej usłudze w tym samym
 kontenerze. Wynik: `results/raw/EQ_rNN.json`.
+
+## Wyniki: usunięcie poda A (F1)
+
+Mediany z `make stages`, czasy w sekundach od wstrzyknięcia awarii. Samo usunięcie poda w API Kubernetes następuje
+ok. 0,09 s po tej chwili (czas uruchomienia `kubectl`).
+
+| Strategia | Powtórzenia | Przestój | Zakres | Nowy A ma model | Wczytanie migawki / uczenie w nowym A |
+|---|---|---|---|---|---|
+| zero | 5 | 13,7 s | 13,4–14,7 s | 13,4 s | uczenie z danymi 7,9 s |
+| cold | 10 | 4,75 s | 3,5–4,8 s | 3,6 s | 26 ms |
+| warm | 11 | 1,0 s | 1,0–2,2 s | (B: 0,41 s) | 26 ms |
+| hot | 10 | 0,0 s | 0–0,1 s | – | – |
+
+**zero.** Ponad połowa przestoju (7,9 s) to wczytanie danych i uczenie. Reszta to utworzenie kontenera i import
+bibliotek.
+
+**cold.** Rozkład jednego powtórzenia:
+
+| Etap | Czas |
+|---|---|
+| przydział węzła nowemu podowi | 0,12 s |
+| utworzenie kontenera i start procesu | 0,7 s |
+| import Pythona, PyTorch i FastAPI | 2,6 s |
+| pobranie, sprawdzenie i wczytanie migawki | 0,06 s |
+| czekanie na kolejne sprawdzenie sondy startowej | 0,9 s |
+
+Sama migawka zajmuje ok. 1% przestoju. Najwięcej kosztuje start środowiska. Sondy Kubernetes sprawdzają kontener
+co 1 s, więc gotowy kontener czeka na najbliższe sprawdzenie; stąd jedno powtórzenie z przestojem 3,5 s zamiast 4,7 s.
+
+**warm.** B ma model po 0,41 s od awarii, a Service kieruje do niego ruch po ok. 1 s. Różnicę stanowią mechanizmy
+Kubernetes: sonda gotowości B (co 1 s) i kube-proxy, który przepisuje reguły przekierowania ruchu najwyżej raz na
+sekundę. W trzech powtórzeniach zmiana stanu starego A tuż przed gotowością B zajęła tę jedną synchronizację
+kube-proxy, a reguły z B weszły dopiero przy następnej – stąd przestój 2,2 s.
+
+**hot.** W 9 z 10 powtórzeń nie było ani jednego nieudanego żądania. Drugi kontener z modelem jest już w ruchu,
+a Kubernetes tylko przestaje kierować żądania do usuniętego.
+
+## Wyniki: równoważność
+
+Dwa sprawdzenia, na dwóch różnych wyuczonych wersjach modelu: 431 629 rekordów zbioru testowego, **0 różnych decyzji,
+wszystkie wyniki identyczne co do bitu** (największa różnica 0). Model po przeniesieniu przez FTP liczy dokładnie to
+samo co kontener, który go wyuczył.
