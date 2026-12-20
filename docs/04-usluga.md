@@ -163,14 +163,20 @@ przenosi się tylko stan modelu.
 
 ## Zasoby
 
-Pomiary z klastra (`/stats`, zdarzenia `train_done` i `model_ready`):
+Pamięć procesu usługi (RSS) w klastrze. Wiersze dotyczące uczenia pochodzą ze zdarzeń `train_done` i `model_ready`,
+pozostałe z odczytu `/proc/1/status` (`results/raw/SIZES_r01.json`):
 
 | Kontener | Pamięć (RSS) | Uwagi |
 |---|---|---|
 | A w trakcie uczenia | szczyt 1 290 MiB | wczytanie części testowej (431 629 rekordów) i ocena modelu |
 | A po uczeniu, serwuje model | 427 MiB | po oddaniu pamięci systemowi (`malloc_trim`) |
-| B bez modelu | 168 MiB | sam Python z bibliotekami (pomiar w Dockerze) |
-| B z modelem | 255 MiB | |
+| B bez modelu | 243 MiB | sam Python z bibliotekami |
+| B z modelem (wczytanym z migawki) | 258 MiB | tyle samo co A, który wczytał migawkę zamiast uczyć |
+
+A po uczeniu zajmuje więcej niż kontener, który model tylko wczytał (427 wobec 258 MiB): część pamięci po uczeniu
+nie wraca do systemu. `docker stats` i `kubectl top` pokazują mniej niż RSS (pusty B: 168 MiB w Dockerze,
+167 MiB w klastrze), bo nie zawsze doliczają do kontenera strony bibliotek współdzielone z obrazem. Szczegóły
+i koszt gotowości każdej strategii: [09-przenoszenie-modelu.md](09-przenoszenie-modelu.md).
 
 Z tych pomiarów wynikają limity w manifestach: A 2 GiB (uczenie), B 512 MiB (B nigdy nie uczy).
 Uczenie wczytuje z części treningowej tylko rekordy ruchu normalnego (ok. 2% pliku), kawałkami, więc szczyt

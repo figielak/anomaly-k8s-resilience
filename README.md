@@ -34,7 +34,7 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | `results/` | surowe pomiary, dane przetworzone, wykresy |
 | `analysis/` | liczenie metryk i generowanie wykresów |
 | `report/` | raport w LaTeX |
-| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, strategie, pomiary, awarie, źródła |
+| `docs/` | dokumentacja: środowisko, zbiór danych, model i migawka, usługa, magazyn migawek, strategie, pomiary, awarie, przenoszenie modelu, źródła |
 
 ## Stan projektu
 
@@ -57,7 +57,11 @@ i watchdogi. Porównujemy go z ponownym uczeniem, zimnym startem i gorącą kopi
 | Niezgodna wersja (F-VER) | zawsze odrzucona przez porównanie wersji, wczytana poprzednia |
 | Niedostępny magazyn FTP (F-FTP), warm | 34,3 s: B ponawia pobieranie, wraca po powrocie FTP |
 | Awaria węzła (F6), warm | 45,6 s, z czego ~44 s to wykrycie awarii węzła przez Kubernetes |
-| Wykresy, raport | w toku |
+| Przeniesienie modelu A → B krok po kroku (warm) | model w B po 0,40 s, ruch wraca po ok. 1,2 s; 10 warunków zgodności |
+| Poziomy przenoszenia: obraz / uczenie / migawka / zrzut procesu | 414 MB / dane 389 MB / **146 KB** / ok. 169 MiB (szacunek CRIU) |
+| Koszt gotowości (pamięć procesu) | pusty B 243 MiB, B z modelem 258 MiB: warm 501 MiB, czyli ok. 97% hot (516 MiB) |
+| Raport | wstęp, procedura przeniesienia, rozmiary i koszt gotowości; pozostałe rozdziały w toku |
+| Wykresy | w toku |
 
 ## Szybki start
 
@@ -79,6 +83,7 @@ make cluster                                    # klaster kind + rejestr localho
 make ftp-image ftp                              # serwer FTP z migawkami (obraz przypięty po digeście)
 make ftp-e2e                                    # publikacja na jednym węźle, pobranie na drugim
 make env-image                                  # obraz środowiska (bez wag) → rejestr, digest → deploy/base
+make env-size env-smoke                         # rozmiar obrazu z klastra; start pustego kontenera B
 make controller-image                          # obraz failover-controllera → rejestr, digest → controller/
 make train                                      # A uczy się w klastrze i publikuje migawkę na FTP (strategia zero)
 make deploy-warm                                # A z migawką, pusty B, failover-controller (też: zero, cold, hot)

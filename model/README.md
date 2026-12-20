@@ -6,7 +6,7 @@ without retraining.
 
 ```bash
 uv pip install -r model/requirements.txt --index-strategy unsafe-best-match   # Python 3.12 venv
-pytest model/tests -q        # 13 tests on synthetic data, no dataset needed
+pytest model/tests -q        # 24 tests on synthetic data and a local FTP server, no dataset needed
 python -m model.train        # needs data/ciciot2023/{train,test}.csv (data/prepare.py)
 ```
 
@@ -15,8 +15,9 @@ python -m model.train        # needs data/ciciot2023/{train,test}.csv (data/prep
 | `ae.py` | network 39 → 64 → 16 → 64 → 39 (ReLU, 7 223 parameters), anomaly score = MSE of reconstruction |
 | `preprocess.py` | raw features → model input (numpy only; shared with the service) |
 | `snapshot.py` | write / verify / load a snapshot |
+| `snapshot_io.py` | FTP transfer: atomic publish, fetch with SHA-256 check and retries, version list (stdlib only) |
 | `train.py` | training on BENIGN traffic, threshold, evaluation, snapshot `model/snapshots/<version>/` |
-| `tests/` | round trip and every rejection reason |
+| `tests/` | round trip, every rejection reason, publish/fetch against a real FTP server |
 
 ## Training
 

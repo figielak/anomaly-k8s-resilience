@@ -75,7 +75,8 @@ Pamięć procesu usługi i zużycie według Kubernetes (`kubectl top`), bez ruch
 
 | Strategia | Co działa przed awarią | Pamięć razem (`VmRSS`) |
 |---|---|---|
-| zero, cold | A | 258 MiB |
+| cold | A | 258 MiB |
+| zero | A po uczeniu | 427 MiB (w trakcie uczenia do 1 290 MiB) |
 | warm | A + pusty B | 501 MiB |
 | hot | A + B z modelem | 516 MiB |
 
@@ -88,8 +89,8 @@ mniejszy od pełnej kopii. Przy bezczynności każdy kontener zużywa ok. 5 mili
 `kubectl top` pokazuje mniej niż `VmRSS`, mniej więcej tyle co `RssAnon`. Strony bibliotek z obrazu są wspólne dla
 kontenerów na węźle i Kubernetes nie zawsze dolicza je do danego kontenera.
 
-Uczenie (strategia zero) potrzebuje chwilowo dużo więcej: szczyt 1 290 MiB, dlatego A w tej strategii ma limit
-2 GiB zamiast 512 MiB ([04-usluga.md](04-usluga.md)).
+Strategia zero, mimo jednej kopii, nie jest najtańsza: A po uczeniu zajmuje 427 MiB, a w trakcie uczenia chwilowo
+do 1 290 MiB. Dlatego A w tej strategii ma limit 2 GiB zamiast 512 MiB ([04-usluga.md](04-usluga.md)).
 
 ## Procedura
 
