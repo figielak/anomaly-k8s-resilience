@@ -43,16 +43,18 @@
 \supervisorEN{Marek Bolanowski, PhD, Eng.}
 
 \abstract{W~82 próbach w~klastrze Kubernetes oceniono odtwarzanie usługi detekcji anomalii
-z~migawki autoenkodera PyTorch (146~kB). Po usunięciu poda mediana przestoju wyniosła
+z~migawki autoenkodera PyTorch (146~kB). Po wyczerpaniu pamięci mediana przestoju wyniosła
+4,00~s przy zimnej rezerwie, 2,80~s przy ciepłej i~0,25~s przy gorącej. Po usunięciu poda mediana przestoju wyniosła
 13,70~s przy ponownym uczeniu, 4,75~s przy zimnej rezerwie, 1,00~s przy ciepłej
-i~0~s przy gorącej. W~gorącej rezerwie odnotowano jeden błąd na 6\,010 żądań,
+i~0~s przy gorącej. Po usunięciu poda w~gorącej rezerwie odnotowano jeden błąd na 6\,010 żądań,
 a~procesy usługi zajmowały łącznie o~15~MiB więcej niż w~ciepłej.
 W~11 próbach z~uszkodzonym plikiem wag przywrócono poprzednią wersję modelu.
 W~dwóch testach po 431\,629 rekordów przeniesienie modelu nie zmieniło żadnej decyzji.}
 \abstractEN{We ran 82 fault injection trials in Kubernetes to evaluate recovery of a network
-anomaly detection service from a 146~kB PyTorch autoencoder snapshot. After pod deletion,
+anomaly detection service from a 146~kB PyTorch autoencoder snapshot. After memory exhaustion, median downtime was 4.00~s with cold,
+2.80~s with warm and 0.25~s with hot standby. After pod deletion,
 median downtime was 13.70~s with retraining, 4.75~s with cold standby, 1.00~s with warm
-standby and 0~s with hot standby. With hot standby, one of 6,010 requests failed and combined
+standby and 0~s with hot standby. With hot standby, one of 6,010 requests failed after pod deletion and combined
 service process RSS was 15~MiB higher than with warm standby. All 11 trials with corrupted
 weights recovered the previous model version. Transferring the model preserved every decision
 in two tests of 431,629 records each.}

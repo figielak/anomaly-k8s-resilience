@@ -1,6 +1,7 @@
 """Figures for the report: results/processed + results/raw (read only) -> results/plots/*.pdf.
 
     gantt.pdf          stages of the downtime after F1 (medians), retraining and S1-S3   RQ1, RQ2
+    example_run.pdf    one typical F3 x warm repetition: client, A, controller, B        RQ2, RQ4
     availability.pdf   prober answers around F1, one repetition per strategy             RQ2
     downtime.pdf       downtime per fault x strategy (all repetitions)                   RQ2, RQ4
     sizes.pdf          snapshot, image, data, process dump estimate (log scale)          RQ1
@@ -131,6 +132,79 @@ def gantt() -> None:
     plt.close(fig)
 
 
+def example_run(rep: str = "r11") -> None:
+    """F3 x warm: r11 is the repetition closest to the medians of the series."""
+    base = RAW / f"F3_warm_{rep}"
+    events = [
+        json.loads(x) for x in base.with_suffix(".jsonl").read_text().splitlines()
+    ]
+    t0 = next(e["t_mono"] for e in events if e["event"] == "fault_injected")
+
+    def at(event: str, role: str | None = None) -> float:
+        return next(
+            e["t_mono"] - t0
+            for e in events
+            if e["event"] == event
+            and e["t_mono"] >= t0
+            and role in (None, e.get("role"))
+        )
+
+    def endpoint(prefix: str, after: float) -> float:
+        return next(
+            e["t_mono"] - t0
+            for e in events
+            if e["event"] == "endpoints"
+            and e["t_mono"] - t0 >= after
+            and any(p.startswith(prefix) for p in e["ready"])
+        )
+
+    with base.with_suffix(".csv").open(newline="") as f:
+        probe = [
+            (float(r["t_mono"]) - t0, r["ok"] == "1", r["pod"])
+            for r in csv.DictReader(f)
+        ]
+    fail = next(t for t, ok, _ in probe if t >= 0 and not ok)
+    back = next(t for t, ok, _ in probe if t > fail and ok)
+    lost, detected = at("pod_not_ready", "a"), at("failover_detected")
+    model_b = at("model_ready", "b")
+    end = 4.6
+
+    fig, ax = plt.subplots(
+        figsize=(WIDTH, 2.5), gridspec_kw={"left": 0.17, "right": 0.99}
+    )
+    ax.set_yticks(range(4), ["Pod B", "Kontroler", "Pod A", "Klient"])
+    ax.set(xlim=(-0.5, end), ylim=(-0.5, 3.75))
+    time_axis(ax, range(5), "Czas od wywołania awarii [s]")
+    ax.axvline(0, color=INK, lw=1.1, ls="--")
+
+    def band(y, x0, x1, color, label="", ink=INK):
+        ax.barh(y, x1 - x0, left=x0, height=0.52, color=color)
+        ax.text(
+            (x0 + x1) / 2, y, label, ha="center", va="center", fontsize=8.5, color=ink
+        )
+
+    for t, ok, pod in probe:
+        if ok and -0.5 <= t <= end:
+            color = BLUE if pod.startswith("ad-a") else "#d98a1f"
+            ax.plot([t, t], [2.74, 3.26], lw=1.6, color=color)
+    band(3, fail, back, RED, f"brak odpowiedzi {seconds(back - fail, 1)} s", "white")
+    ax.text(-0.45, 3.42, "odpowiada A", fontsize=8.5, color=BLUE)
+    ax.text(back, 3.42, "odpowiada B", fontsize=8.5, color="#a8650c")
+    band(2, -0.5, lost, BLUE, "gotowy", "white")
+    a_back = endpoint("ad-a", lost)
+    band(2, lost, a_back, PALE, "OOMKilled, restart, wczytanie modelu")
+    band(2, a_back, end, BLUE, "gotowy", "white")
+    band(1, lost, detected, PALE, "czeka na A")
+    ax.text(detected + 0.06, 1, "zleca B wczytanie", va="center", fontsize=8.5)
+    b_ready = endpoint("ad-b", 0)
+    band(0, -0.5, detected, "#e4eaee", "działa bez modelu")
+    band(0, detected, model_b, INK)
+    band(0, model_b, b_ready, PALE, "ma model")
+    band(0, b_ready, end, BLUE, "gotowy", "white")
+    fig.savefig(OUT / "example_run.pdf", pad_inches=0.04)
+    plt.close(fig)
+
+
 def availability(rep: str = "r01") -> None:
     fig, ax = plt.subplots(
         figsize=(WIDTH, 2.05), gridspec_kw={"left": 0.24, "right": 0.77}
@@ -186,7 +260,7 @@ def downtime() -> None:
     ]:
         column(ax, x, 9.18, title, align=align, bold=True)
     y = 8
-    for fault in ("F1", "F3", "F-SHA", "F5"):
+    for fault in ("F3", "F1", "F-SHA", "F5"):
         rows = stages(fault)
         column(ax, -0.51, y, fault, align="left", bold=True)
         for strategy in ORDER[1:]:
@@ -281,7 +355,7 @@ def cost() -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for f in (gantt, availability, downtime, sizes, cost):
+    for f in (example_run, gantt, availability, downtime, sizes, cost):
         f()
         print(f"-> results/plots/{f.__name__}.pdf")
 

@@ -17,14 +17,15 @@ około 1\,290~MiB.
 
 \subsection{Ocena hipotez}
 
-\begin{description}[leftmargin=1.25cm,labelwidth=0.9cm,itemsep=3pt]
-	\item[H1] \textbf{Nie potwierdzono.} Przy uruchomieniu nowego poda stosunek
-	median wyniósł $13{,}70/4{,}75=2{,}88$. Do uzyskania ponad dziesięciokrotnej
-	różnicy potrzebny był już działający pod B.
-	\item[H2] \textbf{Potwierdzono dla F1.} Inicjalizacja procesu trwała 2,63~s
-	przy medianie przestoju 4,75~s. Wczytanie migawki zajęło tylko 26~ms.
+\begin{description}[leftmargin=1.25cm,labelwidth=0.9cm,nosep]
+	\item[H1] \textbf{Nie potwierdzono.} Stosunek median wyniósł
+	$13{,}70/4{,}75=2{,}88$, ponieważ oba warianty wymagały startu nowego
+	kontenera. Ponad dziesięciokrotną różnicę dał dopiero działający już pod B.
+	\item[H2] \textbf{Potwierdzono dla F1.} Inicjalizacja procesu trwała 2,63~s,
+	czyli 55\% mediany przestoju (4,75~s), a~wczytanie migawki 26~ms.
 	\item[H3] \textbf{Potwierdzono częściowo.} W~ciepłej rezerwie czas od wykrycia
 	usunięcia A do udanego żądania przekroczył 2~s w~3 z~11 prób.
+	Po wyczerpaniu pamięci było tak w~1 z~11 prób.
 	W~gorącej rezerwie mediana przestoju wyniosła 0~s po usunięciu A
 	i~0,25~s po wyczerpaniu pamięci.
 	\item[H4] \textbf{Potwierdzono w~badanych przypadkach.} Uszkodzenie wag
@@ -34,7 +35,9 @@ około 1\,290~MiB.
 
 Węzły działały na jednym komputerze, a~wagi zajmowały 32~kB. Pomiary
 nie określają czasu przełączenia między fizycznymi serwerami ani kosztu
-utrzymania rezerwy dla większych modeli.
+utrzymania rezerwy dla większych modeli. Nie badano też powolnego
+wycieku pamięci. Dalsze badania
+powinny objąć modele o~różnej wielkości i~czasie uczenia.
 
 Autorzy opracowali format migawki i~mechanizm jej weryfikacji,
 zaimplementowali usługę i~kontroler przełączenia, przygotowali trzy warianty

@@ -1,7 +1,79 @@
 \section{Wyniki}
 \label{sec:wyniki}
 
-\subsection{Przestój po usunięciu poda A}
+\subsection{Wyczerpanie pamięci w~kontenerze A}
+\label{sec:pamiec}
+
+W~31 z~31 prób jądro zakończyło proces po przekroczeniu limitu pamięci
+(\kod{OOMKilled}, kod 137), a~kubelet uruchomił kontener A ponownie w~tym
+samym podzie. Druga działająca kopia skróciła medianę przestoju
+z~4,00 do 0,25~s, a~oczekujący pod B do 2,80~s (tab.~\ref{tab:f3}).
+
+\begin{table}[htbp]
+	\centering
+	\caption{Wyczerpanie pamięci (F3). Błędy zliczono we wszystkich próbach serii.}
+	\label{tab:f3}
+	\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+		\toprule
+		Wariant & $n$ & Mediana [s] & Zakres [s] & Błędy / żądania \\
+		\midrule
+		Zimna rezerwa & 10 & 4,00 & 3,8--5,1 & 119 / 5\,721 \\
+		Ciepła rezerwa & 11 & 2,80 & 2,2--3,7 & 79 / 6\,383 \\
+		Gorąca rezerwa & 10 & 0,25 & 0,0--0,5 & 31 / 6\,004 \\
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+Na rys.~\ref{fig:przebieg} pokazano przebieg próby 11 z~ciepłą rezerwą.
+Wybrano ją, ponieważ czasy jej etapów były bliskie medianom serii
+(tab.~\ref{tab:etapy-f3}).
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\linewidth]{example_run}
+	\caption{Przykładowy przebieg F3 z~ciepłą rezerwą (próba 11). Kreski
+	oznaczają udane żądania klienta. Wąski ciemny pasek w~wierszu poda B to
+	pobranie, sprawdzenie i~wczytanie migawki.}
+	\label{fig:przebieg}
+\end{figure}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Etapy przełączenia na B. Czasy w~sekundach od wywołania awarii.
+	W~F1 pod A usuwano, więc nie mierzono utraty gotowości.}
+	\label{tab:etapy-f3}
+	\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+		\toprule
+		Zdarzenie & F3, próba 11 & F3, mediana & F1, mediana \\
+		\midrule
+		Pierwsze nieudane żądanie klienta & 0,476 & 0,476 & 0,198 \\
+		Utrata gotowości przez A & 0,776 & 0,902 & -- \\
+		Wykrycie awarii przez kontroler & 1,863 & 1,963 & 0,088 \\
+		Gotowy model w~B & 1,916 & 2,120 & 0,405 \\
+		B gotowy w~EndpointSlice & 2,752 & 2,733 & 0,973 \\
+		Pierwsze udane żądanie po błędzie & 3,276 & 3,262 & 1,200 \\
+		\midrule
+		\textbf{Przestój [s]} & \textbf{2,800} & \textbf{2,800} & \textbf{1,000} \\
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+Najwięcej czasu zajmowało rozpoznanie awarii. Sonda wykrywała utratę
+gotowości A po 0,90~s, a~kontroler przez kolejną sekundę czekał na jego
+powrót. Od wykrycia awarii do gotowego modelu w~B mijały 182~ms. We wszystkich
+11 próbach pierwszej odpowiedzi po awarii udzielił B, zanim A wrócił do ruchu.
+
+Mediana przestoju była o~1,80~s dłuższa niż po usunięciu poda, choć
+samo wczytanie modelu przebiegało tak samo. Skrócenie oczekiwania kontrolera
+przyspieszyłoby przełączenie, ale zwiększyłoby ryzyko reakcji na pojedynczy
+błąd sondy. W~zimnej rezerwie model był gotowy dopiero po 3,99~s, po restarcie kontenera
+i~ponownym wczytaniu bibliotek. W~gorącej błędy wystąpiły w~9 z~10 prób,
+ponieważ do utraty gotowości A część żądań nadal trafiała do niego.
+
+\clearpage
+\subsection{Próba kontrolna: usunięcie poda A}
 
 Wczytanie migawki w~nowym podzie zamiast ponownego uczenia skróciło
 medianę przestoju z~13,70 do 4,75~s, czyli o~8,95~s (65\%).
@@ -42,7 +114,7 @@ Model był gotowy po 3,57~s od wywołania awarii. Gotowy pod pojawiał
 się w~EndpointSlice po 4,49~s.
 
 \clearpage
-\subsection{Ciepła rezerwa od strony klienta}
+\subsection{Zmienność przełączenia po usunięciu poda}
 
 Kontroler wykrywał usunięcie A po 88~ms. Od wykrycia do gotowości
 modelu w~B upływało 317~ms, a~od tej chwili do pierwszego udanego
@@ -93,7 +165,10 @@ A i~B na te same rekordy testowe. W~obu testach każdy pod wskazał
 błędu rekonstrukcji i~decyzje były identyczne.
 
 \clearpage
-\subsection{Brak pamięci, uszkodzenie migawki i~błędne dane}
+\subsection{Uszkodzenie migawki i~błędne dane}
+
+Na rys.~\ref{fig:przestoj} zestawiono przestoje dla wszystkich awarii,
+a~w~tab.~\ref{tab:watchdogi} wyniki dwóch pozostałych.
 
 \begin{figure}[htbp]
 	\centering
@@ -111,18 +186,11 @@ błędu rekonstrukcji i~decyzje były identyczne.
 		\toprule
 		Awaria & Zimna & Ciepła & Gorąca \\
 		\midrule
-		F3, brak pamięci & 4,0 (3,8--5,1) & 2,8 (2,2--3,7) & 0,25 (0--0,5) \\
 		F-SHA, plik wag & 3,5 (3,4--3,6) & 1,0 (0,9--2,2) & -- \\
 		F5, błędne dane & -- & 0 (0--0) & -- \\
 		\bottomrule
 	\end{tabular*}
 \end{table}
-
-\textbf{F3.} W~31 z~31 prób po wyczerpaniu pamięci (\kod{OOMKilled}, kod 137)
-kubelet restartował kontener A w~tym samym podzie. W~ciepłej rezerwie
-A tracił gotowość po 0,90~s, a~kontroler reagował po 1,96~s od awarii,
-wliczając sekundę oczekiwania na powrót A. W~gorącej rezerwie błędy
-wystąpiły w~9 z~10 prób (31 na 6\,004 żądania).
 
 \textbf{F-SHA.} W~każdej z~11 prób kontrola SHA-256 wykryła uszkodzenie
 \kod{model.pt} przed wczytaniem wag. Usługa odrzuciła \kod{ae-v17} i~przywróciła \kod{ae-v16}.
