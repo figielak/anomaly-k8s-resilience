@@ -34,6 +34,9 @@ rdzeni i~512~MiB pamięci. Na czas uczenia limit pamięci wynosił 2~GiB.
 	\end{tabular*}
 \end{table}
 
+Po wyczerpaniu pamięci nie powstawał nowy pod. Kubelet restartował
+kontener A w~dotychczasowym, a~dalsze kroki odtwarzania były takie same.
+
 \subsection{Kiedy pod otrzymywał ruch}
 
 W~ciepłej rezerwie B zwracał HTTP~200 na \kod{/healthz} i~503 na

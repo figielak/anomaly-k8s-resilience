@@ -25,6 +25,7 @@ około 1\,290~MiB.
 	czyli 55\% mediany przestoju (4,75~s), a~wczytanie migawki 26~ms.
 	\item[H3] \textbf{Potwierdzono częściowo.} W~ciepłej rezerwie czas od wykrycia
 	usunięcia A do udanego żądania przekroczył 2~s w~3 z~11 prób.
+	Po wyczerpaniu pamięci było tak w~1 z~11 prób.
 	W~gorącej rezerwie mediana przestoju wyniosła 0~s po usunięciu A
 	i~0,25~s po wyczerpaniu pamięci.
 	\item[H4] \textbf{Potwierdzono w~badanych przypadkach.} Uszkodzenie wag
@@ -34,7 +35,8 @@ około 1\,290~MiB.
 
 Węzły działały na jednym komputerze, a~wagi zajmowały 32~kB. Pomiary
 nie określają czasu przełączenia między fizycznymi serwerami ani kosztu
-utrzymania rezerwy dla większych modeli. Dalsze badania
+utrzymania rezerwy dla większych modeli. Nie badano też powolnego
+wycieku pamięci. Dalsze badania
 powinny objąć modele o~różnej wielkości i~czasie uczenia.
 
 Autorzy opracowali format migawki i~mechanizm jej weryfikacji,

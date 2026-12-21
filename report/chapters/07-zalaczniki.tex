@@ -19,7 +19,7 @@ make plots report
 
 Do powtórzenia eksperymentu w~lokalnym klastrze potrzebne są dodatkowo
 Docker, kind i~kubectl. Polecenie \kod{make verify} porównuje wyniki A i~B,
-a~ostatnie dwa polecenia wykonują i~podsumowują serię F1.
+a~ostatnie dwa polecenia wykonują i~podsumowują serię F3.
 
 \begin{lstlisting}[language=bash,numbers=none]
 uv pip install -r data/requirements.txt
@@ -29,8 +29,8 @@ make ftp-image ftp
 make env-image controller-image
 make train
 make verify
-make experiment STRATEGY=warm FAULT=F1 N=10
-make stages FAULT=F1
+make experiment STRATEGY=warm FAULT=F3 N=10
+make stages FAULT=F3
 \end{lstlisting}
 
 \subsection*{B. Weryfikacja migawki}

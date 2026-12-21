@@ -1,8 +1,8 @@
 \section{Wstęp}
 \label{sec:wstep}
 
-Po usunięciu poda z~detektorem anomalii Kubernetes uruchamiał nową kopię usługi.
-Do wydania pierwszej decyzji potrzebne były jeszcze wagi autoenkodera, parametry
+Gdy detektorowi anomalii zabrakło pamięci, jądro kończyło jego proces,
+a~Kubernetes uruchamiał kontener ponownie. Do wydania pierwszej decyzji potrzebne były jeszcze wagi autoenkodera, parametry
 skalowania 39~cech i~próg wykrywania anomalii. Sprawdzono, o~ile skróci się
 przestój, jeżeli usługa pobierze te dane z~migawki zapisanej po uczeniu.
 
@@ -10,7 +10,8 @@ Porównano trzy warianty rezerwy. W~zimnej (\emph{cold}) po awarii uruchamiano
 nowy pod. W~ciepłej (\emph{warm}) drugi pod już działał i~czekał na model.
 W~gorącej (\emph{hot}) obie kopie od początku obsługiwały żądania.
 Punktem odniesienia było ponowne uczenie po każdym restarcie.
-Na rys.~\ref{fig:sonda} pokazano, jak tę samą awarię rejestrował klient usługi.
+Głównym scenariuszem było wyczerpanie pamięci (rozdz.~\ref{sec:pamiec}).
+Na rys.~\ref{fig:sonda} pokazano próbę kontrolną z~usunięciem poda.
 
 \begin{figure}[htbp]
 	\centering
@@ -30,5 +31,5 @@ Celem pracy było opracowanie automatycznego przełączenia usługi na drugi
 pod i~ustalenie, ile czasu oraz pamięci wymaga odtworzenie modelu bez uczenia.
 Sprawdzono zgodność decyzji po przeniesieniu modelu i~reakcję usługi na
 wyczerpanie pamięci, uszkodzenie pliku wag oraz błędne dane wejściowe.
-Skalowanie ograniczono do porównania jednej i~dwóch kopii usługi.
-Liczby replik nie zmieniano w~zależności od natężenia ruchu.
+Skalowanie ograniczono do porównania jednej i~dwóch kopii usługi, bez
+zmiany liczby replik w~zależności od ruchu.
