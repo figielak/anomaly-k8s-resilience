@@ -182,7 +182,7 @@ kończy sprawdzanie i migawka zostaje odrzucona z podanym powodem.
 | 7 | kolejność cech w rekordach kontrolnych = kolejność w parametrach | `version` |
 | 8 | lista cech = lista, którą usługa sprawdza na wejściu | `version` |
 | 9 | wagi wczytują się do sieci bez brakujących i nadmiarowych tensorów | `weights` |
-| 10 | rekordy kontrolne dają te same wyniki co w A (różnica ≤ 10⁻⁶) i te same decyzje | `canary` |
+| 10 | rekordy kontrolne dają te same wyniki co w A (różnica ≤ 10⁻⁶ + 10⁻⁵ · \|wynik A\|) i te same decyzje | `canary` |
 
 Nieczytelny plik JSON daje powód `format`.
 
