@@ -1,19 +1,23 @@
 \section{Podsumowanie i~wnioski}
 \label{sec:podsumowanie}
 
-\subsection{Wybór strategii}
+\subsection{Kiedy stosować ciepłą rezerwę}
 
-\textbf{Dla badanego modelu najkrótsze przerwy zapewniła gorąca rezerwa.}
-Po usunięciu poda najdłuższy zaobserwowany przestój wyniósł 0,1~s,
-a~po wyczerpaniu pamięci 0,5~s. Wczytanie modelu do drugiego poda
-przed awarią zwiększyło sumę RSS procesów usługi o~15~MiB względem
-ciepłej rezerwy. Pozwoliło też zrezygnować z~kontrolera przełączenia.
+\textbf{Ciepła rezerwa przywracała usługę w~około 1~s po usunięciu poda i~w~2,8~s
+po wyczerpaniu pamięci.} Model po przeniesieniu podejmował te same decyzje. Metoda kosztowała 243~MiB pamięci na czekający kontener.
 
-Wśród wariantów z~jednym podem usługi lepszy wynik dała zimna rezerwa.
-Po usunięciu A klient czekał na powrót usługi od 3,5 do 4,8~s.
-W~żadnej z~pięciu prób z~ponownym uczeniem przestój nie był krótszy
-niż 13,4~s. Szczytowe zużycie pamięci procesu podczas uczenia wynosiło
-około 1\,290~MiB.
+\begin{itemize}[nosep]
+	\item \textbf{Zamiast ponownego uczenia} warto ją stosować. Przestój był
+	około 14 razy krótszy.
+	\item \textbf{Zamiast zimnej rezerwy} warto ją stosować, gdy kilka sekund przerwy
+	ma znaczenie. W~przeciwnym razie zimna rezerwa wystarcza i~zajmuje o~połowę mniej pamięci.
+	\item \textbf{Zamiast gorącej rezerwy} nie warto jej stosować przy badanym modelu.
+	Za 15~MiB więcej gorąca rezerwa niemal usunęła przestój i~nie potrzebowała kontrolera.
+\end{itemize}
+
+O~wyniku zdecydował rozmiar środowiska. Python i~PyTorch zajmowały
+wielokrotnie więcej pamięci niż model, dlatego kontener bez modelu był
+prawie tak samo kosztowny jak pełna kopia.
 
 \subsection{Ocena hipotez}
 

@@ -1,0 +1,23 @@
+% Zasada ciepłej rezerwy: numery odpowiadają krokom listy w rozdz. 3.1.
+\begin{tikzpicture}[
+    font=\sffamily\fontsize{10}{12}\selectfont,
+    box/.style={draw=black!45,rounded corners=2pt,fill=black!5,align=center,
+                minimum width=3.5cm,minimum height=1.25cm},
+    warm/.style={box,draw=orange!75!red,fill=orange!18,thick},
+    now/.style={-latex,thick,blue!45!black},
+    after/.style={-latex,thick,dashed,orange!65!red},
+    nr/.style={circle,fill=white,draw=black!55,inner sep=1.3pt,
+               font=\sffamily\bfseries\fontsize{9}{9}\selectfont}
+]
+    \node[box] (client) at (0,0) {Klient};
+    \node[box] (a) at (5.6,1.9) {\textbf{Kontener A}\\środowisko + model};
+    \node[warm] (b) at (5.6,-1.9) {\textbf{Kontener B}\\środowisko bez modelu};
+    \node[box] (ftp) at (11.6,1.9) {\textbf{Serwer FTP}\\migawka 146 kB};
+    \node[box] (ctl) at (11.6,-1.9) {\textbf{Kontroler}\\obserwuje A};
+    \draw[now] (client) -- node[above left,inner sep=2pt] {ruch przed awarią} (a);
+    \draw[after] (client) -- node[nr,solid] {5} (b);
+    \draw[now] (a) -- node[nr] {1} (ftp);
+    \draw[after] (a) -- node[nr,solid,pos=0.72] {2} (ctl);
+    \draw[after] (ctl) -- node[nr,solid] {3} (b);
+    \draw[after] (ftp) -- node[nr,solid,pos=0.72] {4} (b);
+\end{tikzpicture}

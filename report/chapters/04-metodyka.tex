@@ -13,19 +13,21 @@
 	a~błędne rekordy bez restartu i~przełączenia na B.
 \end{description}
 
-\subsection{Scenariusz główny i~próba kontrolna}
+\subsection{Wywoływane awarie}
 
-Za główny scenariusz przyjęto wyczerpanie pamięci w~kontenerze A~(F3).
-Taka awaria może wystąpić bez udziału administratora i~angażuje kolejno jądro systemu,
-kubelet, sondę gotowości oraz kontroler przełączenia. Wywoływano ją
-żądaniem \kod{POST /debug/leak}, po którym proces próbował zająć 1~GiB
-przy limicie 512~MiB. Był to wyciek sztuczny. Pamięć rosła
-jednorazowo, a~nie stopniowo, jak zwykle dzieje się to w~działającej usłudze.
-
-Usunięcie poda A~(F1) potraktowano jako próbę kontrolną. Kontroler
-otrzymywał wtedy jednoznaczny sygnał i~nie czekał na powrót A, dlatego próba
-pozwalała oddzielić czas przeniesienia modelu od czasu rozpoznania awarii.
-Tylko dla F1 zmierzono też wariant z~ponownym uczeniem.
+Awarie służyły do uruchomienia przełączenia i~porównania metod w~tych samych
+warunkach. Zastosowano dwie awarie kontenera A:
+\begin{itemize}[nosep]
+	\item \textbf{usunięcie poda} (F1): kontroler od razu otrzymywał jednoznaczny
+	sygnał, więc próba mierzyła głównie samo przeniesienie modelu. Tylko tu
+	zmierzono też ponowne uczenie,
+	\item \textbf{brak pamięci} (F3): proces próbował zająć 1~GiB przy limicie
+	512~MiB i~był kończony przez jądro systemu. Do czasu przeniesienia dochodził
+	czas rozpoznania awarii.
+\end{itemize}
+Brak pamięci wywoływano sztucznie. Po żądaniu \kod{POST /debug/leak} proces
+zajmował pamięć jednorazowo, a~nie stopniowo. Osobno sprawdzono reakcję na uszkodzoną migawkę (F-SHA)
+i~błędne dane wejściowe (F5).
 
 \subsection{Przebieg i~pomiar przestoju}
 

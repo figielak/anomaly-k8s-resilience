@@ -47,6 +47,9 @@ Sonda wysyłała poprawne żądania co 100 ms. Przestój to najdłuższy okres o
 nieudanego żądania do wysłania kolejnego udanego. W wariancie *hot* w 9 z 10 prób
 sonda nie zarejestrowała błędów. W jednej próbie przerwa trwała 0,1 s.
 
+**Czy warm się opłaca?** Zamiast ponownego uczenia tak. Zamiast *cold* wtedy, gdy liczą się sekundy,
+bo czekający kontener zajmuje 243 MiB. Zamiast *hot* nie, dopóki model jest tak mały.
+
 Dla badanego modelu *hot* zapewnił najkrótszy przestój. Suma RSS procesów usługi wyniosła
 516 MiB w *hot* i 501 MiB w *warm*. Różnica wyniosła tylko 15 MiB. Zestawienie RSS
 obejmuje procesy A i B, z pominięciem kontrolera i serwera FTP.

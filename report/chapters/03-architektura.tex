@@ -1,7 +1,32 @@
 \section{Architektura i~przenoszenie modelu}
 \label{sec:architektura}
 
-\subsection{Klaster i~strategie odtwarzania}
+\subsection{Zasada działania ciepłej rezerwy}
+\label{sec:zasada}
+
+Kontenery A i~B uruchamiano z~tego samego obrazu, który zawierał Pythona,
+PyTorch i~kod usługi. Różnił je tylko model. Dzięki temu po awarii wystarczyło
+przesłać migawkę o~rozmiarze 146~kB (rys.~\ref{fig:zasada}).
+
+\begin{figure}[htbp]
+	\centering
+	\input{figures/zasada-warm}
+	\caption{Ciepła rezerwa. Linie przerywane oznaczają kroki
+	wykonywane dopiero po awarii A.}
+	\label{fig:zasada}
+\end{figure}
+
+\begin{enumerate}[nosep]
+	\item A uczy model i~zapisuje migawkę na serwerze FTP. Robi to raz, przed awarią.
+	\item A ulega awarii. Kontroler wykrywa ją przez API Kubernetes.
+	\item Kontroler zleca B wczytanie modelu.
+	\item B pobiera migawkę, sprawdza ją i~zgłasza gotowość.
+	\item Kubernetes kieruje żądania klienta do B.
+\end{enumerate}
+
+Kroki 2--5 przebiegały automatycznie. Równolegle Kubernetes odtwarzał A.
+
+\subsection{Porównywane metody i~środowisko}
 \label{sec:strategie}
 
 Klaster Kubernetes 1.37 uruchomiono w~kind 0.33 na komputerze z~procesorem
@@ -47,7 +72,6 @@ do utraty gotowości. Test modelu powtarzano co 5~s. Trzy kolejne
 niepowodzenia sondy \emph{liveness} na \kod{/healthz}, wykonywanej co
 5~s, powodowały restart kontenera.
 
-\clearpage
 \subsection{Dane i~próg wykrywania anomalii}
 
 Z~trzech plików CIC-IoT2023 uzyskano po oczyszczeniu 2\,158\,141 rekordów
@@ -95,8 +119,7 @@ szyfrowania serwer FTP udostępniono tylko wewnątrz klastra.
 	\end{tabular*}
 \end{table}
 
-\clearpage
-\subsection{Przełączenie na pod B}
+\subsection{Szczegóły przełączenia na pod B}
 \label{sec:procedura}
 
 Tylko w~ciepłej rezerwie działał dodatkowy kontroler. Obserwował zmiany

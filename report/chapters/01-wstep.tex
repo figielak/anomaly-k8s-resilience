@@ -1,35 +1,38 @@
 \section{Wstęp}
 \label{sec:wstep}
 
-Gdy detektorowi anomalii zabrakło pamięci, jądro kończyło jego proces,
-a~Kubernetes uruchamiał kontener ponownie. Do wydania pierwszej decyzji potrzebne były jeszcze wagi autoenkodera, parametry
-skalowania 39~cech i~próg wykrywania anomalii. Sprawdzono, o~ile skróci się
-przestój, jeżeli usługa pobierze te dane z~migawki zapisanej po uczeniu.
+Detektor anomalii w~sieci przestaje chronić, gdy ulegnie awarii jego
+kontener. Kubernetes uruchomi kontener ponownie, ale nie odtworzy modelu,
+który powstał w~nim podczas uczenia. Model trzeba nauczyć od nowa albo
+wczytać z~wcześniej zapisanej kopii.
 
-Porównano trzy warianty rezerwy. W~zimnej (\emph{cold}) po awarii uruchamiano
-nowy pod. W~ciepłej (\emph{warm}) drugi pod już działał i~czekał na model.
-W~gorącej (\emph{hot}) obie kopie od początku obsługiwały żądania.
-Punktem odniesienia było ponowne uczenie po każdym restarcie.
-Głównym scenariuszem było wyczerpanie pamięci (rozdz.~\ref{sec:pamiec}).
-Na rys.~\ref{fig:sonda} pokazano próbę kontrolną z~usunięciem poda.
+W~pracy zbadano \textbf{ciepłą rezerwę} (ang. \emph{warm standby}).
+Obok działającego kontenera A~czekał kontener B z~gotowym środowiskiem, ale
+bez modelu. Po awarii A kontroler zlecał B pobranie migawki, czyli
+zapisanego stanu wyuczonego modelu. B przejmował ruch bez ponownego uczenia.
+
+Tę metodę porównano z~trzema innymi:
+\begin{itemize}[nosep]
+	\item \textbf{ponowne uczenie}: nowy kontener uczy model od początku,
+	\item \textbf{zimna rezerwa} (\emph{cold}): nowy kontener powstaje po awarii
+	i~wczytuje migawkę,
+	\item \textbf{gorąca rezerwa} (\emph{hot}): dwa kontenery z~modelem cały czas
+	obsługują ruch.
+\end{itemize}
 
 \begin{figure}[htbp]
 	\centering
 	\includegraphics[width=\linewidth]{availability}
-	\caption{Pierwsza próba każdego wariantu. Kreski oznaczają udane żądania,
-	a~pełne pasy pokazują przerwę od pierwszego błędu do kolejnego sukcesu.
-	W~chwili $t=0$ wydano polecenie usunięcia poda A.}
+	\caption{Działanie usługi po usunięciu kontenera A, pierwsza próba każdej
+	metody. Kolor jasny oznacza czas, w~którym usługa odpowiadała, a~czerwony
+	przerwę.}
 	\label{fig:sonda}
 \end{figure}
 
-W~pokazanych próbach klient odnotował 37 błędów przy ponownym
-uczeniu, 17 przy zimnej rezerwie i~10 przy ciepłej. Przy gorącej rezerwie
-wszystkie żądania zakończyły się powodzeniem. Pełne wyniki serii oraz koszt
-utrzymania drugiego poda zestawiono w~rozdziale~\ref{sec:wyniki}.
+W~całej serii mediana przestoju (rys.~\ref{fig:sonda}) wyniosła 13,70~s
+przy ponownym uczeniu i~1,00~s przy ciepłej rezerwie.
 
-Celem pracy było opracowanie automatycznego przełączenia usługi na drugi
-pod i~ustalenie, ile czasu oraz pamięci wymaga odtworzenie modelu bez uczenia.
-Sprawdzono zgodność decyzji po przeniesieniu modelu i~reakcję usługi na
-wyczerpanie pamięci, uszkodzenie pliku wag oraz błędne dane wejściowe.
-Skalowanie ograniczono do porównania jednej i~dwóch kopii usługi, bez
-zmiany liczby replik w~zależności od ruchu.
+Celem pracy było opracowanie automatycznego przeniesienia modelu do drugiego
+kontenera oraz ustalenie, ile ono trwa, ile zasobów wymaga i~kiedy się
+opłaca. Sprawdzono też zgodność decyzji przeniesionego modelu.
+Skalowanie ograniczono do porównania jednej i~dwóch kopii usługi.
