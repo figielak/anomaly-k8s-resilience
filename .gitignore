@@ -45,6 +45,4 @@ report/**/*.synctex.gz
 *.kubeconfig
 .env
 
-CLAUDE.md
-plan/
 report/main.pdf

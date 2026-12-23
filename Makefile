@@ -186,7 +186,6 @@ verify: _check-images undeploy
 	python3 experiments/verify_equivalence.py
 
 # Report (WEiI LaTeX template, report/weiiszablon.sty unchanged) -> report/main.pdf.
-# Places still to write are marked in red: grep -n dopisac report/chapters/*.tex
 report:             ## build report/main.pdf (pdflatex + bibtex via latexmk)
 	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
