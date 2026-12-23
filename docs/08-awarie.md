@@ -3,8 +3,8 @@
 Ten dokument opisuje cztery symulowane awarie: jak się je wywołuje i który mechanizm (watchdog) ma każdą z nich
 wykryć. Wybrano je tak, żeby każda sprawdzała inną warstwę: usunięcie poda (Kubernetes odtwarza kontener),
 brak pamięci (jądro systemu zabija proces), uszkodzona migawka (sprawdzenie przenoszonego modelu) i błędne dane
-(walidacja wejścia). Dwie ostatnie wymienił wprost prowadzący. Metoda pomiaru (reset, prober, watcher, pliki wyników) jest taka sama jak przy usunięciu poda, opisana
-w [07-pomiary.md](07-pomiary.md).
+(walidacja wejścia). Metoda pomiaru (reset, prober, watcher, pliki wyników) jest taka sama jak przy usunięciu poda,
+opisana w [07-pomiary.md](07-pomiary.md).
 
 ## Trzy warstwy watchdogów
 
